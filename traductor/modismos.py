@@ -366,6 +366,50 @@ def _frase_entera(original: str, traduccion: str) -> str:
     return traduccion
 
 
+# Acotaciones de sonido entre asteriscos mal traducidas: inglés -> (bien, formas malas conocidas).
+# Solo se cambia si la traducción es una de las malas; cualquier otra se respeta.
+_ACOTACIONES = {
+    "gasp": ("ahoga un grito", {"asfixia", "asfixio", "asfixiado", "¡joder!", "joder"}),
+    "gasps": ("ahoga un grito", {"asfixia", "asfixio", "asfixiado", "¡joder!", "joder"}),
+    "huff": ("jadeo", {"asfixia", "asfiado", "asfixio"}),
+    "huffs": ("resopla", {"asfixia", "asfiado", "asfixio"}),
+    "gulp": ("traga saliva", {"guloso", "gulp", "glotón"}),
+    "gulps": ("traga saliva", {"guloso", "gulp", "glotón"}),
+    "yawn": ("bosteza", {"y boste", "y bostezo", "yawn"}),
+    "yawns": ("bosteza", {"y boste", "y bostezo", "yawns"}),
+    "whimper": ("gimotea", {"solloza", "suspiro", "lloriqueo"}),
+    "whimpers": ("gimotea", {"solloza", "suspiro", "lloriqueo"}),
+    "moan": ("gime", {"solloza", "gimo"}),
+    "moans": ("gime", {"solloza"}),
+    "hngh": ("mmf", {"asfixia"}),
+}
+_ASTERISCOS = re.compile(r"\*([^*\n]{1,30})\*")
+
+
+def _arreglar_acotaciones(original: str, r: str) -> str:
+    """"*gasps*" -> "*asfixia*" pasa a "*ahoga un grito*"; "*gulp*" -> "*guloso*" pasa a "*traga saliva*"...
+    Las acotaciones del original y de la traducción se emparejan por orden (si no son las mismas, no se toca).
+    Una línea que es solo la acotación y se tradujo como palabra suelta ("¡Joder!") también se arregla."""
+    en = [m.group(1).strip().lower().rstrip(".!…") for m in _ASTERISCOS.finditer(original)]
+    if not any(e in _ACOTACIONES for e in en):
+        return r
+    spans = list(_ASTERISCOS.finditer(r))
+    if spans and len(spans) == len(en):
+        for e, m in reversed(list(zip(en, spans))):
+            if e not in _ACOTACIONES:
+                continue
+            bien, malas = _ACOTACIONES[e]
+            if m.group(1).strip().lower().rstrip(".!…") in malas:
+                r = r[:m.start(1)] + (bien.upper() if m.group(1).isupper() else bien) + r[m.end(1):]
+        return r
+    if not spans and len(en) == 1 and _ASTERISCOS.sub("", _solo(original)).strip(" .!?…~") == "":
+        nucleo = re.sub(r"^[\W_]+|[\W_]+$", "", _solo(r)).lower()
+        bien, malas = _ACOTACIONES[en[0]] if en[0] in _ACOTACIONES else (None, set())
+        if bien and (nucleo in malas or "¡" + nucleo + "!" in malas):
+            return f"*{bien}*"
+    return r
+
+
 def _arreglar_calcos(original: str, r: str) -> str:
     """Calcos de conversación con arreglo seguro (cada uno solo si el inglés dice la frase hecha)."""
     r = _frase_entera(original, r)
@@ -427,11 +471,14 @@ def arreglar(original: str, traduccion: str) -> str:
       "Buena chica"; y frases enteras: "Got it." "Lo tengo." -> "Entendido.", "Nope." "Paso." -> "No.",
       "You think so?" "¿Crees que sí?" -> "¿Tú crees?", "Well?" "¿Bien?" -> "¿Y bien?", "Deal!" "¡Trato!" ->
       "¡Trato hecho!", "Uh-huh." "Mm-mm." -> "Ajá.".
+    - Acotaciones de sonido (``_arreglar_acotaciones``): "*gasps*" "*asfixia*" -> "*ahoga un grito*", "*gulp*"
+      "*guloso*" -> "*traga saliva*", "*yawns*" -> "*bosteza*", "*whimper*" -> "*gimotea*", "*moans*" -> "*gime*".
     """
     if not original or not traduccion:
         return traduccion
     r = _arreglar_exclamacion(original, traduccion)
     r = _arreglar_calcos(original, r)
+    r = _arreglar_acotaciones(original, r)
     if _NO_ES_ASI.patron.search(original):
         r = _ASI_DE_FACIL.sub(lambda m: f"{m.group(1)}o es lo que piensas", r)
     if _LATER.patron.search(original):

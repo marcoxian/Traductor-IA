@@ -9,6 +9,35 @@ from traductor.gramatica import tiempo_verbal_imposible
 from traductor.texto import evaluar_traduccion
 
 
+class Acotaciones(unittest.TestCase):
+    def test_acotaciones_mal_traducidas(self):
+        casos = [
+            ("*gasps*", "¡Joder!", "*ahoga un grito*"),
+            ("*gasp* Oh no…", "*asfixia* Oh no…", "*ahoga un grito* Oh no…"),
+            ("Wait… *gasps*... stop.", "Espera… *asfixia*... para.", "Espera… *ahoga un grito*... para."),
+            ("*gulp*", "*guloso*", "*traga saliva*"),
+            ("*yawns*", "*Y boste*.", "*bosteza*."),
+            ("*huffs* Fine.", "*asfiado* Vale.", "*resopla* Vale."),
+            ("*whimper*", "suspiro", "*gimotea*"),
+            ("*moans* Yes…", "*solloza* Sí…", "*gime* Sí…"),
+            ("*GASP*", "*ASFIXIA*", "*AHOGA UN GRITO*"),
+        ]
+        for original, mala, buena in casos:
+            with self.subTest(original=original):
+                self.assertEqual(modismos.arreglar(original, mala), buena)
+
+    def test_no_toca_lo_que_esta_bien(self):
+        for original, traduccion in [
+            ("*gasps*", "*jadea*"),
+            ("*gasp* Oh no…", "*se sobresalta* Oh no…"),
+            ("*gulp* Okay.", "*traga saliva* Vale."),
+            ("Don't gasp, it's fine.", "No te asustes, no pasa nada."),
+            ("*gasps* *gulp*", "*asfixia*"),
+        ]:
+            with self.subTest(original=original):
+                self.assertEqual(modismos.arreglar(original, traduccion), traduccion)
+
+
 class ArreglosSeguros(unittest.TestCase):
     def comprobar(self, casos):
         for original, mala, buena in casos:

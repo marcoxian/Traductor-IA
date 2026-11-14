@@ -211,6 +211,9 @@ Maker) y `glosario_adulto.json`.
   «mis labios están sellados» → «seré una tumba», «Bueno chica» → «Buena chica». Y frases enteras: «Got it.» →
   «Entendido.», «Nope.» → «No.» (no «Paso.»), «You think so?» → «¿Tú crees?», «Well?» → «¿Y bien?», «Deal!» →
   «¡Trato hecho!», «Uh-huh.» → «Ajá.» (no «Mm-mm.»).
+  Acotaciones de sonido entre asteriscos: «*gasps*» → «*ahoga un grito*» (no «*asfixia*»), «*gulp*» → «*traga
+  saliva*», «*yawns*» → «*bosteza*», «*whimper*» → «*gimotea*», «*moans*» → «*gime*»; solo si la traducción es una
+  de las malas conocidas.
 - **Palabrotas que no son sexo.** Si el inglés maldice sin hablar de sexo («I was fucking right», «the fucking
   car», «Fucking do it!») y la traducción dice «follar» o «follón», se reintenta. Ante la duda (la frase habla de
   sexo o «fuck» lleva objeto: «fuck me», «we fucked») no se avisa. También se vigilan «fuck up» («cagarla»),
