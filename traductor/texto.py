@@ -1131,6 +1131,14 @@ def limpiar_respuesta(respuesta: str, original: str = "") -> str:
         patron_bucle = re.compile(r'((?:["\'«“]?[^,"\'«”\n]+["\'»”]?\s*,\s*){1,4}?)\1{3,}', re.IGNORECASE)
         r = patron_bucle.sub(r"\1\1", r)
 
+    # Nota en inglés pegada detrás, en otra línea, cuando el original es de una sola línea:
+    # "Vale, pues~\n\nThe speaker is a boy." o "...\n\n### Context\nThe hero is hungry..."
+    if "\n" not in (original or "") and "\n" in r:
+        primera, resto = r.split("\n", 1)
+        if primera.strip() and (resto.lstrip().startswith("#") or (
+                len(_PALABRAS_INGLES.findall(resto)) >= 2 and not _SENAL_ESPANOL_ESTRICTA.search(resto))):
+            r = primera.strip()
+
     # Solo se quitan las comillas envolventes si el original no las tenía
     for abre, cierra in _COMILLAS:
         if len(r) >= 2 and r.startswith(abre) and r.endswith(cierra):
@@ -1322,6 +1330,46 @@ def _es_onomatopeya_o_interjeccion(vis: str) -> bool:
     return bool(_SONIDOS_PUROS.match(resto))
 
 
+# Gemido que no es palabra inglesa: "Mngh", "Hnngh", "Gnnggh", "uhgh", "Hmph". "gh" final solo detrás de
+# consonante ("uhgh"), para no tomar por gemido "laugh", "cough" o "high".
+_GRUPO_SONIDO = re.compile(r"ngh|ngg|nng|mgh|mph|hng|mmf|ffm|(?<![aeiou])gh$", re.IGNORECASE)
+
+
+def _palabra_de_sonido(palabra: str, repetidas: set[str], entre_asteriscos: bool) -> bool:
+    if _INTERJECCIONES.fullmatch(palabra):
+        return True
+    if _PALABRAS_INGLES.fullmatch(palabra):
+        return False
+    p = palabra.lower()
+    if _GRUPO_SONIDO.search(p) or (len(p) >= 2 and re.fullmatch(r"[hmnpfguaeioy]+", p)):
+        return True
+    # Sin vocales y con letra doble o larga: "Bzz", "Bzzzzt", "Krrrck", "Hmph" (no siglas como "XP" o "SFX")
+    if not re.search(r"[aeiouy]", p) and (re.search(r"(.)\1", p) or len(p) >= 4):
+        return True
+    # Entre asteriscos, efecto de sonido alargado o repetido: "*Slurrrp*~", "*BOOOM*", "*toot*~ *toot*~",
+    # "*Fwaa fwaa~*". Fuera de los asteriscos, una palabra alargada suele ser inglés ("Whaaaat?!", "Helloooo~").
+    return entre_asteriscos and (bool(re.search(r"(.)\1\1", p))
+                                 or (p in repetidas and len(p) <= 4 and bool(re.search(r"(.)\1", p))))
+
+
+def son_solo_sonidos(vis: str) -> bool:
+    """True si el texto es solo gemidos u onomatopeyas ("Mngh, ungh, hnngh~", "*Slurrrp*~ Mmmf",
+    "*toot*~ *toot*~"). Dejarlos igual es correcto: pedir que se "traduzcan" hacía que el modelo se inventara
+    palabras que no venían a cuento."""
+    if len(vis) > 80 or re.search(r"[^\W\d_A-Za-zÀ-ÿ]", vis):  # chino, ruso...: eso no es un gemido
+        return False
+    palabras = list(re.finditer(r"[A-Za-zÀ-ÿ]+", vis))
+    if not palabras:
+        return False
+    vistas: dict[str, int] = {}
+    for m in palabras:
+        vistas[m.group(0).lower()] = vistas.get(m.group(0).lower(), 0) + 1
+    repetidas = {p for p, n in vistas.items() if n >= 2}
+    tramos = [(a.start(), a.end()) for a in re.finditer(r"\*[^*]+\*", vis)]
+    return all(_palabra_de_sonido(m.group(0), repetidas, any(a < m.start() < b for a, b in tramos))
+               for m in palabras)
+
+
 def _tiene_bucle_palabras(texto: str) -> bool:
     """Detecta en tiempo lineal O(n) si una secuencia de 1..5 palabras se repite 4+ veces seguidas."""
     palabras = [w.lower() for w in re.findall(r"[A-Za-zÁÉÍÓÚáéíóúñÑ0-9]+", texto)]
@@ -1380,7 +1428,7 @@ def evaluar_traduccion(original: str, traducido: str) -> list[str]:
     en_t = _PALABRAS_INGLES.findall(vis_t)
 
     if norm_o == norm_t:
-        if _IDENTIFICADOR.match(vis_o) or _es_onomatopeya_o_interjeccion(vis_o):
+        if _IDENTIFICADOR.match(vis_o) or _es_onomatopeya_o_interjeccion(vis_o) or son_solo_sonidos(vis_o):
             pass
         elif en_o or len(palabras_o) >= 3:
             problemas.append("sin_traducir")

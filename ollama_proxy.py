@@ -21,7 +21,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 
-from traductor import config
+from traductor import cifras, config
 from traductor.ollama import OllamaTranslator, TraduccionFallida, ruta_cache_por_defecto
 from traductor.texto import evaluar_traduccion, tiene_fallo_grave, tiene_texto_visible
 from traductor.unity_dialogos import TablaHablantes, ruta_tabla
@@ -203,6 +203,10 @@ class DiccionarioJuego:
                 base = self._datos.get(m.group(1))
                 if base:
                     return base + m.group(2), "sufijo"
+            # Línea de estadísticas ("★Q Exp + 550  ★Oil + 660") con todas sus etiquetas ya en el archivo
+            piezas = cifras.traducir_por_piezas(texto, self._datos.get)
+            if piezas:
+                return piezas, "piezas"
             entera = self._por_trozo_final(texto)
             if entera:
                 return entera, "trozo"
@@ -308,7 +312,7 @@ class TranslationHandler(BaseHTTPRequestHandler):
     @classmethod
     def _resolver(cls, text: str) -> tuple[int, str, str]:
         """(código HTTP, traducción, vía). La vía dice quién respondió, para el registro: "igual" (sin
-        letras o solo cifras), "diccionario:frase|llaves|plantilla|sufijo|trozo" (con "oculto+" si era una frase a medio
+        letras o solo cifras), "diccionario:frase|llaves|plantilla|sufijo|piezas|trozo" (con "oculto+" si era una frase a medio
         escribir), "cache", "modelo", "espera" (otra petición igual ya en curso) o "fallo"."""
         # Respuesta inmediata para textos de 1 carácter o sin letras visibles (evita saturar GPU y spam)
         texto_limpio_zalgo = re.sub(r"[\u0300-\u036f\u1dc0-\u1dff\u20d0-\u20ff\ufe20-\ufe2f]", "", text)

@@ -77,22 +77,29 @@ class TestReintento(unittest.TestCase):
         t._generar = generar
         return t
 
+    # Las líneas de estadísticas ("★Charm+178 ★Mood+8") ya no llegan enteras al modelo (traductor.cifras): aquí
+    # se prueban frases normales con cifras.
     def test_reintenta_con_las_cifras_del_original(self):
-        t = self._traductor(["Encanto+96 Humor+10", "★Encanto+178 ★Humor+8"])
-        self.assertEqual(t.translate("★Charm+178 ★Mood+8"), "★Encanto+178 ★Humor+8")
+        t = self._traductor(["Dame 96 manzanas y 10 peras.", "Dame 178 manzanas y 8 peras."])
+        self.assertEqual(t.translate("Give me 178 apples and 8 pears."), "Dame 178 manzanas y 8 peras.")
         self.assertEqual(len(self.prompts), 2)
         self.assertIn("Cifras del original: 178, 8.", self.prompts[1])
 
     def test_si_no_se_arregla_se_acepta_la_mejor(self):
-        t = self._traductor(["Tienes:"])
-        self.assertEqual(t.translate("You have:5"), "Tienes:")
+        t = self._traductor(["Te quedan."])
+        self.assertEqual(t.translate("You have 5 left."), "Te quedan.")
         self.assertEqual(len(self.prompts), t.reintentos_calidad)
 
     def test_lote_retraduce_sola_la_frase_con_cifras_mal(self):
-        t = self._traductor(["1. Hola, Ana.\n2. Tienes:", "Tienes:7"])
+        t = self._traductor(["1. Hola, Ana.\n2. Te quedan.", "Te quedan 7."])
         t.tam_lote = 10
-        self.assertEqual(t.traducir_textos(["Hello, Ana.", "You have:7"]), ["Hola, Ana.", "Tienes:7"])
+        self.assertEqual(t.traducir_textos(["Hello, Ana.", "You have 7 left."]), ["Hola, Ana.", "Te quedan 7."])
         self.assertEqual(len(self.prompts), 2)
+
+    def test_linea_de_estadisticas_va_por_piezas(self):
+        t = self._traductor(["Encanto", "Humor"])
+        self.assertEqual(t.translate("★Charm+178 ★Mood+8"), "★Encanto+178 ★Humor+8")
+        self.assertEqual(len(self.prompts), 2)  # una por etiqueta; las cifras no pasan por el modelo
 
     def test_ustedes_no_pide_otro_intento(self):
         t = self._traductor(["Ustedes dos piensan igual."])

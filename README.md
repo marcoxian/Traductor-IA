@@ -234,6 +234,18 @@ Maker) y `glosario_adulto.json`.
 - **«Coger» → «follar»** cuando el inglés habla de sexo (*fuck*, *bang*) y no de tomar algo (*take*, *grab*).
 - **Frases muy cortas.** Si una frase de 1 a 3 palabras («\*coughs\*», «Help her.») se convierte en una frase
   entera inventada, se rechaza y se reintenta.
+- **Líneas de estadísticas** (`traductor/cifras.py`). «★Q Exp + 550  ★Oil + 660», «★Charm+81 ★Mood+13» o
+  «Power+20» no van enteras al modelo (se inventaba las cifras y traducía la misma etiqueta de diez formas): se
+  traducen solo las etiquetas, una a una y con su caché, y las cifras, signos y estrellas se copian. Si detrás
+  viene una frase («★ Strength+4★ Speed+9 While resting, recover…»), la frase se traduce aparte. «Day47»,
+  «Chapter 3» o «Top 10 reasons» siguen el camino de siempre.
+- **Gemidos y onomatopeyas.** «Mngh, ungh~», «\*Slurrrp\*~ Mmmf» o «\*toot\*~ \*toot\*~» pueden quedarse igual:
+  ya no cuentan como «sin traducir» (el reintento hacía que el modelo se inventara palabras). Las palabras
+  inglesas alargadas («Whaaaat?!», «Helloooo~») sí se traducen.
+- **Notas pegadas.** Si el original es de una línea y el modelo añade debajo una nota en inglés («…\n\nThe
+  speaker is a boy.», «### Context»), se quita.
+- **Tratamientos del glosario.** Si el glosario dice «Mrs. Baker» = «señora Panadera», las variantes del modelo
+  («Sra. Panadera», «la señora panadera») pasan a esa forma (con mayúscula al empezar la frase).
 
 ### Ren'Py: si el juego ya trae otro español
 
@@ -291,7 +303,8 @@ el proxy solo traduce lo que el juego monta al vuelo («Día 3», «Ánimo 50 %�
   frases que el juego escribe letra a letra tapando el resto con un color transparente
   (`Hol<color=#FFFFFF00>a</color>`), también cuando XUnity parte la frase y pide solo el trozo final (aunque
   el nombre de la variable aún venga vacío), etiquetas `<color>` que la tabla guarda como `{color}` y
-  plantillas con números (`Owned:{0}` traduce «Owned:5»). Los textos que son solo cifras («2.0x», «x999») se dejan como están,
+  plantillas con números (`Owned:{0}` traduce «Owned:5») y líneas de estadísticas cuyas etiquetas ya están en el
+  archivo («★Q Exp + 777  ★Oil + 12» con «Oil» ya traducido). Los textos que son solo cifras («2.0x», «x999») se dejan como están,
   y un texto corto con las cifras cambiadas se rechaza (se queda en inglés) en vez de enseñar un número falso.
 - Se guarda cada 50 frases; si se corta, se puede relanzar y lo hecho sale de la caché.
 - Lo propio de cada juego va en `ajustes.json` del perfil, sección `tablas_unity` (todo opcional):

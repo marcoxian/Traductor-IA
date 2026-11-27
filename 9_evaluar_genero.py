@@ -473,7 +473,8 @@ def info_caso(caso: dict) -> InfoLinea:
 def puntuar_banco(caso: dict, traduccion: str) -> list[str]:
     """Fallos de una traducción del banco (vacío = bien)."""
     t = (traduccion or "").strip()
-    if not t or t == caso["en"].strip():
+    # "puede_igual": gemidos y onomatopeyas, en los que copiar el original está bien
+    if not t or (t == caso["en"].strip() and not caso.get("puede_igual")):
         return ["sin traducir"]
     fallos = []
     for persona, clave in (("1", "genero_1p"), ("2", "genero_2p")):

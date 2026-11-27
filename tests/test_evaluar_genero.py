@@ -203,6 +203,9 @@ class TestBancoFijo(unittest.TestCase):
         self.assertEqual(evaluar.puntuar_banco(caso, "Are you sure?"), ["sin traducir"])
         corto = {"id": "y", "en": "*sniffs*", "max_palabras": 4}
         self.assertEqual(evaluar.puntuar_banco(corto, "*sorbe por la nariz*"), [])
+        gemido = {"id": "w", "en": "Mngh, ungh~", "puede_igual": True}
+        self.assertEqual(evaluar.puntuar_banco(gemido, "Mngh, ungh~"), [])
+        self.assertEqual(evaluar.puntuar_banco(gemido, ""), ["sin traducir"])
         self.assertEqual(evaluar.puntuar_banco(corto, "¡Joder! No he comido nada desde ayer."), ["demasiado larga"])
         self.assertEqual(evaluar.puntuar_banco({"id": "z", "en": "Drop it", "debe": ["suelta"]}, "Tíralo"),
                          ["falta /suelta/"])

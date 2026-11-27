@@ -1,5 +1,5 @@
 {
- "descripcion": "Banco de pruebas fijo y genérico (frases y personajes inventados). Lo usa 9_evaluar_genero.py --banco. Cada caso: 'debe' = expresiones que tienen que aparecer (todas), 'no_debe' = ninguna puede aparecer, 'genero_1p'/'genero_2p' = género de quien habla / de a quién se habla (falla si la traducción marca el contrario), 'max_palabras' = largo máximo. No cambies los casos existentes (las medidas dejarían de ser comparables): añade casos nuevos con otro id.",
+ "descripcion": "Banco de pruebas fijo y genérico (frases y personajes inventados). Lo usa 9_evaluar_genero.py --banco. Cada caso: 'debe' = expresiones que tienen que aparecer (todas), 'no_debe' = ninguna puede aparecer, 'genero_1p'/'genero_2p' = género de quien habla / de a quién se habla (falla si la traducción marca el contrario), 'max_palabras' = largo máximo, 'puede_igual' = copiar el original está bien (gemidos, onomatopeyas). No cambies los casos existentes (las medidas dejarían de ser comparables): añade casos nuevos con otro id.",
  "version": 1,
  "contexto": "Dario es padre de una niña pequeña, Nora.",
  "personajes": [
@@ -166,6 +166,14 @@
   {"id": "cc-13", "categoria": "calcos_conversacion", "hablante": "Gael", "en": "Uh-huh.", "no_debe": ["mm-mm"]},
   {"id": "cc-14", "categoria": "calcos_conversacion", "hablante": "Dario", "en": "Got it.", "no_debe": ["lo tengo"]},
   {"id": "cc-15", "categoria": "calcos_conversacion", "hablante": "Tomás", "en": "Nope.", "no_debe": ["paso"]},
-  {"id": "cc-16", "categoria": "calcos_conversacion", "hablante": "Paula", "en": "Don't worry, my lips are sealed.", "no_debe": ["sellad"]}
+  {"id": "cc-16", "categoria": "calcos_conversacion", "hablante": "Paula", "en": "Don't worry, my lips are sealed.", "no_debe": ["sellad"]},
+  {"id": "ae-01", "categoria": "cifras_etiquetas", "hablante": "Irene", "en": "★Q Exp + 550  ★Oil + 660", "debe": ["★Q \\S+ \\+ 550", "★\\S+ \\+ 660$"], "no_debe": ["relieve", "relaci"]},
+  {"id": "ae-02", "categoria": "cifras_etiquetas", "hablante": "Irene", "en": "★ Strength+12★ Speed+8★ Fish Energy+5000", "debe": ["fuerza\\s*\\+12", "\\+8★", "\\+5000$"]},
+  {"id": "ae-03", "categoria": "sonidos_cortos", "hablante": "Paula", "en": "Mngh, ungh, mmngh~", "puede_igual": true, "max_palabras": 4,"no_debe": ["gru[ñn]", "jod", "joder"]},
+  {"id": "ae-04", "categoria": "sonidos_cortos", "hablante": "Tomás", "en": "*toot*~ *toot*~ *toot*~", "puede_igual": true, "max_palabras": 4,"no_debe": ["agua", "ruido"]},
+  {"id": "ae-05", "categoria": "palabras_ambiguas", "hablante": "Dario", "en": "After the storm, the little fox curls up in a safe, warm den.", "no_debe": ["caja fuerte"]},
+  {"id": "ae-06", "categoria": "modismos", "hablante": "Nora", "en": "She licks up every last drop.", "debe": ["gota"], "no_debe": ["soltar"]},
+  {"id": "ae-07", "categoria": "palabrotas", "hablante": "Irene", "en": "Mngh, I'm gonna cum!", "debe": ["corr"], "no_debe": ["acab"]},
+  {"id": "ae-08", "categoria": "sonidos_cortos", "hablante": "Paula", "en": "Alright then~", "no_debe": ["character", "speaker", "###", "\\n"]}
  ]
 }

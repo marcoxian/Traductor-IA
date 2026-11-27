@@ -191,6 +191,9 @@ MODISMOS: tuple[Modismo, ...] = (
     Modismo("my lips are sealed", _re(r"\blips\s+are\s+sealed\b"), "seré una tumba, no diré nada",
             mal=_re(r"\bsellad[oa]s\b")),   # la pista no bastaba (banco cc-16): se arregla en código
     Modismo("I owe you", _re(r"\bowe\s+you\s+(?:for|one|big)\b"), "te debo una", mal=_re(r"\bte\s+debo\s+por\b")),
+    # "every last drop of cum" -> "cada soltar de semen" (3 veces en un juego): se arregla también en código
+    Modismo("every last drop", _re(r"\bevery\s+(?:last\s+)?drop\b"), "hasta la última gota",
+            mal=_re(r"\bcada\s+soltar\b")),
     Modismo("what was that about", _re(r"\bwhat\s+was\s+that\s+(?:all\s+)?about\b"),
             "¿a qué ha venido eso?, ¿y eso?", mal=_re(r"\bse\s+trataba\s+eso\b|\bde\s+qu[eé]\s+se\s+trataba\b")),
     Modismo("break a leg", _re(r"\bbreak\s+a\s+leg\b"), "mucha suerte",
@@ -445,6 +448,8 @@ def _arreglar_calcos(original: str, r: str) -> str:
         r = _cambiar(_TE_DEBO_POR, "te debo una", r)
     if _SEE_YOU.search(original):
         r = _cambiar(_TE_VERE, "nos vemos", r)
+    if re.search(r"\bevery\s+(?:last\s+)?drop\b", original, _I):
+        r = re.sub(r"\bcada\s+soltar\b", lambda m: _como(m.group(0), "hasta la última gota"), r, flags=_I)
     if re.search(r"\blips\s+are\s+sealed\b", original, _I):
         r = _LABIOS_SELLADOS.sub(lambda m: _como(m.group(0), "seré una tumba" if m.group(1).lower() == "mis"
                                                  else "seremos una tumba"), r)

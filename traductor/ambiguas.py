@@ -182,7 +182,10 @@ _CONTEXTO_CAJA = re.compile(r"\b(?:open\w*|unlock\w*|keys?|codes?|combination|lo
                             r"jewel\w*|crack\w*|valuables|documents?|deposit\w*)\b", _I)
 _SAFE_SUSTANTIVO = [
     (re.compile(r"\bsafes\b", _I), "plural"),
-    (re.compile(rf"\b(?:the|an?)\s+(?:{_ADJ_SAFE}\s+)?safe(?=\s*(?:[.,!?;:…)\"'”’]|$))", _I), "the safe."),
+    # "a safe, quiet room" o "a safe, warm place": adjetivos seguidos, no la caja
+    (re.compile(rf"\b(?:the|an?)\s+(?:{_ADJ_SAFE}\s+)?safe(?=\s*(?:[.,!?;:…)\"'”’]|$))(?!,\s*(?:and\s+)?"
+                r"(?:secure|sound|warm|quiet|peaceful|comfortable|cozy|cosy|calm|happy|healthy|stable|clean|dry|"
+                r"restful|gentle|protected|easy|friendly|welcoming|private|cool)\b)", _I), "the safe."),
     (re.compile(rf"\b(?:this|that|these|those)\s+{_ADJ_SAFE}\s+safe\b", _I), "this metal safe"),
     (re.compile(rf"\b(?:the|an?)\s+(?:{_ADJ_SAFE}\s+)?safe\s+(?:is|was|has|had|can|could|will|would|should|"
                 r"must|might|won['’]t|isn['’]t|wasn['’]t|in|on|of|behind|under|near|next|by)\b", _I), "the safe is"),

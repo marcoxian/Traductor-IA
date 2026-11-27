@@ -337,6 +337,12 @@ def modelo_para_juego(juego: str | None, modelo: str | None = None) -> str:
 
 
 # --------------------------------------------------------------------------- Perfil
+# Término del glosario con tratamiento delante: "señora Panadera", "señor Cook", "señorita Lara"
+_TRATAMIENTO_GLOSARIO = re.compile(r"^(señor|señora|señorita|don|doña)\s+(\S.*)$", re.IGNORECASE)
+# Cómo lo escribe el modelo: abreviado o con otra mayúscula ("Sra. Panadera", "Sr Cook", "señora panadera")
+_VARIANTES_TRATAMIENTO = r"Sr\.?|Sra\.?|Srta\.?|señor|señora|señorita|don|doña|D\.|Dña\."
+
+
 @dataclass
 class Perfil:
     """Glosario, contexto, nombres protegidos y ficha de personajes que se aplican a una traducción."""
@@ -465,6 +471,28 @@ class Perfil:
         for nombre, patron in self._patrones_nombres:
             if (nombre in origen or patron.search(origen)) and nombre not in traducido:
                 traducido = patron.sub(lambda m, n=nombre: m.group(0) if m.group(0) in origen else n, traducido)
+        return traducido
+
+    def unificar_tratamientos(self, origen: str, traducido: str) -> str:
+        """Términos del glosario con tratamiento ("Mrs. Baker" = "señora Panadera"): las variantes que escribe el
+        modelo ("Sra. Panadera", "la señora panadera", "Señora Panadera" en mitad de la frase) pasan a la forma del
+        glosario. Al principio de frase, con mayúscula ("Señora Panadera era..."). Solo si el original dice el
+        término."""
+        if not traducido:
+            return traducido
+        for en, es in self.terminos_para(origen, con_ambiguas=False):
+            m = _TRATAMIENTO_GLOSARIO.match(es)
+            if not m:
+                continue
+            nombre = m.group(2)
+            patron = re.compile(rf"\b(?:{_VARIANTES_TRATAMIENTO})\s+{re.escape(nombre)}\b", re.IGNORECASE)
+
+            def poner(mt: re.Match, es=es) -> str:
+                antes = traducido[:mt.start()].rstrip(" ¡¿\"'«“(—–-*")
+                inicio = not antes or antes[-1] in ".!?…:"
+                return es[:1].upper() + es[1:] if inicio else es
+
+            traducido = patron.sub(poner, traducido)
         return traducido
 
     def huella(self) -> str:

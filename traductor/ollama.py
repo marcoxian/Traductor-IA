@@ -39,7 +39,7 @@ try:
 except ImportError:  # pragma: no cover
     requests = None  # type: ignore[assignment]
 
-from . import ambiguas, config, modismos, prompts
+from . import ambiguas, cifras, config, modismos, prompts
 from .config import Perfil
 from .genero import HOMBRE, MUJER, marcas_genero
 from .personajes import ContextoLinea, InfoLinea, aplicar_concordancia, oyente_contradicho, resolver_linea
@@ -662,6 +662,9 @@ class OllamaTranslator:
         inglés pegadas ("ARAÑAConstellation name (optional)") y arregla los artículos de "cofre"/"pecho"
         ("la cofre" -> "el cofre")."""
         limpio = self.perfil.restaurar_nombres(original, traducido)
+        unificar = getattr(self.perfil, "unificar_tratamientos", None)
+        if unificar is not None:
+            limpio = unificar(original, limpio)
         limpio = postprocesar_traduccion(limpio, original) or original
         limpio = quitar_etiquetas_inventadas(original, limpio)
         limpio = quitar_cola_pegada(original, limpio)
@@ -762,6 +765,14 @@ class OllamaTranslator:
             with self._lock:
                 self.estadisticas["cache"] += 1
             return cacheado
+
+        # Línea de estadísticas ("★Q Exp + 550  ★Oil + 660"): solo se traducen las etiquetas, una a una (con
+        # su caché, así salen siempre igual) y las cifras se copian. Ver traductor.cifras.
+        por_piezas = cifras.traducir_por_piezas(texto, lambda pieza: self._traducir_unidad(pieza))
+        if por_piezas is not None:
+            if not tiene_fallo_grave(evaluar_traduccion(texto, por_piezas)):
+                self.cache.set(clave, por_piezas)
+            return por_piezas
 
         prefijo_env, nucleo, sufijo_env = separar_envoltorio(texto)
         mejor_candidato: str | None = None
@@ -965,11 +976,12 @@ class OllamaTranslator:
         resueltas = sum(r is not None for r in resultados)
         self._avisar_avance(resueltas)
 
-        # Los bloques multilínea se traducen preservando sus saltos de línea
+        # Los bloques multilínea se traducen preservando sus saltos de línea, y las líneas de estadísticas por
+        # piezas (traductor.cifras): en un lote el modelo se inventaría las cifras.
         unicos_simples: list[tuple[str, str]] = []
         for k in list(pendientes):
             _, nucleo, _ = separar_envoltorio(k[0])
-            if "\n" in nucleo:
+            if "\n" in nucleo or cifras.es_linea_de_cifras(k[0]):
                 trad = self._traducir_texto(k[0], contextos[k])
                 for i in pendientes.pop(k):
                     resultados[i] = trad
