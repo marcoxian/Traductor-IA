@@ -26,6 +26,22 @@ class Acotaciones(unittest.TestCase):
             with self.subTest(original=original):
                 self.assertEqual(modismos.arreglar(original, mala), buena)
 
+    def test_acotaciones_fijas(self):
+        casos = [
+            ("*pout* And me?", "*y parpadeando* ¿Y yo?", "*hace un puchero* ¿Y yo?"),
+            ("*grunt* Almost.", "*Sollozo* Casi.", "*gruñe* Casi."),
+            ("*smooch*", "beso", "*muac*"),
+            ("*sigh* I know. *chuckle*", "*suspiro* Lo sé. *risa*", "*suspira* Lo sé. *risita*"),
+            ("*SIGH*", "*SUSPIRO*", "*SUSPIRA*"),
+        ]
+        for original, mala, buena in casos:
+            with self.subTest(original=original):
+                self.assertEqual(modismos.arreglar(original, mala), buena)
+
+    def test_rabillo_del_ojo(self):
+        self.assertEqual(modismos.arreglar("From the corner of her eye, she saw it.",
+                                           "Con un rincón de ojo lo vio."), "Por el rabillo del ojo lo vio.")
+
     def test_no_toca_lo_que_esta_bien(self):
         for original, traduccion in [
             ("*gasps*", "*jadea*"),

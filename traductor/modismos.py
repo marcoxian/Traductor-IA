@@ -350,6 +350,8 @@ _TE_VERE = _re(r"(?:(?<=^)|(?<=[¡¿.,!?…:;]\s)|(?<=[¡¿\"«“*}]))te\s+ver[
                r"dentro\b|después\b|otro\s+día|cuando\b|la\s+próxima)|\s*[.!…,]|\s*$)")
 _SEE_YOU = _re(r"\bsee(?:ing)?\s+you\b")
 _LABIOS_SELLADOS = _re(r"\b(mis|nuestros)\s+labios\s+(?:están|estarán|permanecerán|quedan)\s+sellados\b")
+_RINCON_DEL_OJO = _re(r"\b(?:con|desde|por|en)\s+(?:el|un|la|una)\s+(?:rinc[oó]n|esquina)\s+"
+                      r"(?:del?\s+(?:(?:su|mi|tu)\s+)?ojo)\b")
 _BUENO_ELOGIO_EN = _re(r"\bgood\s+(?:girl|boy|man|dog|kitty|pup|puppy|lad|wife|woman|kid)\b")
 _BUENO_FEM = _re(r"\bbueno\s+(?=(?:chica|niña|perra|gatita|esposa|mujer|cría)\b)")
 _BUENO_MASC = _re(r"\bbueno\s+(?=(?:chico|niño|perro|hombre|gatito|muchacho|crío)\b)")
@@ -386,29 +388,59 @@ _ACOTACIONES = {
     "moans": ("gime", {"solloza"}),
     "hngh": ("mmf", {"asfixia"}),
 }
+# Acotaciones de un solo sentido: se escriben SIEMPRE igual, diga lo que diga el modelo ("*pout*" salió como
+# "*y pestañeando*", "*grunt*" como "*Sollozo*").
+_ACOTACIONES_FIJAS = {
+    "chuckle": "risita", "chuckles": "risita", "nervous chuckle": "risita nerviosa",
+    "chuckles nervously": "ríe con nerviosismo", "evil chuckle": "risa malvada",
+    "giggle": "risita", "giggles": "risita", "laugh": "ríe", "laughs": "ríe",
+    "sigh": "suspira", "sighs": "suspira", "deep sigh": "suspira hondo", "heavy sigh": "suspira hondo",
+    "sigh of relief": "suspiro de alivio", "sigh of pleasure": "suspiro de placer",
+    "pant": "jadea", "pants": "jadea", "panting": "jadeando", "heavy breathing": "respiración agitada",
+    "grunt": "gruñe", "grunts": "gruñe", "grumble": "refunfuña", "scoff": "resopla", "scoffs": "resopla",
+    "smooch": "muac", "pout": "hace un puchero", "pouting": "haciendo pucheros", "gloat": "se regodea",
+    "smirk": "sonrisa pícara", "wink": "guiña un ojo", "shrug": "se encoge de hombros",
+    "cough": "tose", "coughs": "tose", "sniff": "sorbe la nariz", "sniffs": "sorbe la nariz",
+    "sniffles": "sorbe la nariz", "sobs": "solloza", "sobbing": "sollozando",
+    "inhale": "inhala", "inhales": "inhala", "exhale": "exhala", "exhales": "exhala",
+    "deep inhale": "inhala hondo", "whispers": "susurra", "whispering": "susurrando",
+    "mumble": "murmura", "mumbles": "murmura", "mutters": "murmura", "mumbling": "murmurando",
+    "indistinct mumbling": "murmullo ininteligible", "inaudible mumbling": "murmullo inaudible",
+    "moaning": "gimiendo", "gag": "arcada", "gags": "arcada", "quietly": "en voz baja",
+    "silently": "en silencio", "humming a tune": "tarareando", "knock, knock": "toc, toc",
+    "gulp, gulp": "glup, glup", "gulp, gulp, gulp": "glup, glup, glup", "glug, glug": "glu, glu",
+}
 _ASTERISCOS = re.compile(r"\*([^*\n]{1,30})\*")
 
 
 def _arreglar_acotaciones(original: str, r: str) -> str:
     """"*gasps*" -> "*asfixia*" pasa a "*ahoga un grito*"; "*gulp*" -> "*guloso*" pasa a "*traga saliva*"...
+    Las de ``_ACOTACIONES_FIJAS`` se escriben siempre igual ("*pout*" -> "*hace un puchero*").
     Las acotaciones del original y de la traducción se emparejan por orden (si no son las mismas, no se toca).
-    Una línea que es solo la acotación y se tradujo como palabra suelta ("¡Joder!") también se arregla."""
+    Una línea que es solo la acotación y se tradujo como palabra suelta ("¡Joder!", "beso") también se arregla."""
     en = [m.group(1).strip().lower().rstrip(".!…") for m in _ASTERISCOS.finditer(original)]
-    if not any(e in _ACOTACIONES for e in en):
+    if not any(e in _ACOTACIONES or e in _ACOTACIONES_FIJAS for e in en):
         return r
     spans = list(_ASTERISCOS.finditer(r))
     if spans and len(spans) == len(en):
         for e, m in reversed(list(zip(en, spans))):
-            if e not in _ACOTACIONES:
+            actual = m.group(1).strip().lower().rstrip(".!…")
+            if e in _ACOTACIONES_FIJAS:
+                bien = _ACOTACIONES_FIJAS[e]
+                if actual == bien:
+                    continue
+            elif e in _ACOTACIONES and actual in _ACOTACIONES[e][1]:
+                bien = _ACOTACIONES[e][0]
+            else:
                 continue
-            bien, malas = _ACOTACIONES[e]
-            if m.group(1).strip().lower().rstrip(".!…") in malas:
-                r = r[:m.start(1)] + (bien.upper() if m.group(1).isupper() else bien) + r[m.end(1):]
+            r = r[:m.start(1)] + (bien.upper() if m.group(1).isupper() else bien) + r[m.end(1):]
         return r
     if not spans and len(en) == 1 and _ASTERISCOS.sub("", _solo(original)).strip(" .!?…~") == "":
         nucleo = re.sub(r"^[\W_]+|[\W_]+$", "", _solo(r)).lower()
-        bien, malas = _ACOTACIONES[en[0]] if en[0] in _ACOTACIONES else (None, set())
-        if bien and (nucleo in malas or "¡" + nucleo + "!" in malas):
+        if en[0] in _ACOTACIONES_FIJAS:
+            return f"*{_ACOTACIONES_FIJAS[en[0]]}*"
+        bien, malas = _ACOTACIONES[en[0]]
+        if nucleo in malas or "¡" + nucleo + "!" in malas:
             return f"*{bien}*"
     return r
 
@@ -448,6 +480,8 @@ def _arreglar_calcos(original: str, r: str) -> str:
         r = _cambiar(_TE_DEBO_POR, "te debo una", r)
     if _SEE_YOU.search(original):
         r = _cambiar(_TE_VERE, "nos vemos", r)
+    if re.search(r"\bcorner\s+of\s+(?:his|her|my|your)\s+eyes?\b", original, _I):
+        r = _cambiar(_RINCON_DEL_OJO, "por el rabillo del ojo", r)
     if re.search(r"\bevery\s+(?:last\s+)?drop\b", original, _I):
         r = re.sub(r"\bcada\s+soltar\b", lambda m: _como(m.group(0), "hasta la última gota"), r, flags=_I)
     if re.search(r"\blips\s+are\s+sealed\b", original, _I):
