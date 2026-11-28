@@ -349,6 +349,9 @@ python 9_evaluar_genero.py --banco --modelo IA_Traductora_v2   # banco fijo de f
 python 9_evaluar_genero.py --comparar workspace/_evaluaciones/banco_A.json workspace/_evaluaciones/banco_B.json
 ```
 
+- En la medida de género manda la columna «género CONTRARIO». Las frases sin marca se separan en «neutra natural»
+  (un giro normal, como «Seguro que…» por *I'm sure*) y «otras neutras», para que un modelo que habla así no
+  parezca peor.
 - **Banco fijo** (`--banco`, `tests/datos/banco_traduccion.json`): unas 120 frases y personajes inventados por
   categorías (género de quien habla y de quien escucha, tú/usted, prohibiciones, frases hechas, palabras de España,
   dos sentidos, concordancia, opciones de menú, sonidos, tartamudeos, cifras y etiquetas). Mide el modelo solo

@@ -148,7 +148,8 @@ PARES_ADJ_GENERO: tuple[tuple[str, str], ...] = tuple(dict.fromkeys((
     ("tonto", "tonta"), ("estúpido", "estúpida"), ("bueno", "buena"), ("malo", "mala"),
     ("rico", "rica"), ("famoso", "famosa"), ("perfecto", "perfecta"), ("afortunado", "afortunada"),
     ("desafortunado", "desafortunada"), ("cariñoso", "cariñosa"), ("generoso", "generosa"),
-    ("tímido", "tímida"), ("vago", "vaga"), ("duro", "dura"),
+    ("tímido", "tímida"), ("vago", "vaga"), ("duro", "dura"), ("furioso", "furiosa"),
+    ("bendecido", "bendecida"),
 )))
 
 _FEM_DE = {m: f for m, f in PARES_ADJ_GENERO}
@@ -180,7 +181,7 @@ _TRAS_ADJ = (
     r"sin|porque|si|cuando|mientras|hoy|ahora|aquí|ahí|allí|allá|ya|también|tampoco|contigo|conmigo|"
     r"todavía|aún|otra|desde|hasta|hacia|tras|ante|entre|sobre|esta|este|esto|eso|ni|nunca|siempre|"
     r"así|antes|después|luego|mañana|anoche|ayer|nada|aunque|pues|mientras|joder|tío|tía|cariño|"
-    r"mamá|papá|hoy|perdón|lo|la|le|te|me|se)\b))"
+    r"mamá|papá|hoy|perdón|lo|la|le|te|me|se|fuera|dentro|qué)\b))"
 )
 
 # 1.ª persona: formas inequívocas (llevan "me" o son exclusivas de "yo").

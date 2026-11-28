@@ -43,6 +43,32 @@ class TestFrasesYNotas(unittest.TestCase):
         self.assertEqual(evaluar.puntuar("Me alegro.", MUJER), "neutra")
         self.assertEqual(evaluar.puntuar("No estoy seguro.", HOMBRE), "correcto")
 
+    def test_neutra_natural(self):
+        natural = evaluar.es_neutra_natural
+        self.assertTrue(natural("I'm sure you can open it.", "Seguro que puedes abrirlo."))
+        self.assertTrue(natural("I’m not surprised at all.", "No me sorprende nada."))
+        self.assertTrue(natural("I'm curious, what is in the box?", "Me pregunto qué hay en la caja."))
+        self.assertTrue(natural("I was so worried!", "¡Me preocupaba tanto!"))
+        # El giro tiene que corresponder al adjetivo inglés, y una neutra sin giro no cuenta
+        self.assertFalse(natural("I'm tired.", "Seguro que sí."))
+        self.assertFalse(natural("I'm excited.", "Ya no me toques."))
+
+    def test_resumen_cuenta_las_naturales_aparte(self):
+        def caso(original, traduccion):
+            nota = evaluar.puntuar(traduccion, HOMBRE)
+            return evaluar.Caso("prueba", "a", original, "1Hero", HOMBRE,
+                                resultados={"C_pipeline": {"traduccion": traduccion, "nota": nota}})
+
+        casos = [caso("I'm sure it's here.", "Seguro que está aquí."), caso("I'm ready.", "Vamos allá."),
+                 caso("I'm sure of it.", "Estoy seguro.")]
+        r = evaluar.resumir(casos)["C_pipeline"]
+        self.assertEqual((r["correcto"], r["neutra"], r["neutra_natural"]), (1, 2, 1))
+        self.assertIn("neutra natural", evaluar.tabla({"C_pipeline": r}))
+        # Un JSON guardado sin ese dato lo recibe al compararlo
+        antiguo = {"resumen": {"C_pipeline": {k: v for k, v in r.items() if k != "neutra_natural"}},
+                   "casos": [c.a_dict() for c in casos]}
+        self.assertEqual(evaluar.completar_naturales(antiguo)["resumen"]["C_pipeline"]["neutra_natural"], 1)
+
 
 class TestRecogidaYEvaluacion(unittest.TestCase):
     def setUp(self):

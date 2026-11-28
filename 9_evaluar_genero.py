@@ -9,7 +9,8 @@ traduce con Ollama en tres condiciones:
   C. pipeline   B + la concordancia determinista (lo que de verdad acaba en el juego)
   D. sin hablante (``--sin-hablante``): con ficha pero sin saber quién habla, como en Unity/XUnity
 
-Mide el % de frases con el género CONTRARIO al de quien habla (y cuántas salen neutras, sin marca).
+Mide el % de frases con el género CONTRARIO al de quien habla (y cuántas salen neutras, sin marca; las
+neutras naturales, como "Seguro que..." por "I'm sure", se cuentan aparte: no son peores).
 Guarda el resultado en ``workspace/_evaluaciones/`` para comparar modelos (p. ej. antes y después de
 reentrenar). No uses juegos con los que se haya entrenado el modelo: la medida saldría inflada.
 
@@ -93,6 +94,33 @@ _EN_1P_ADJ = re.compile(
     re.IGNORECASE,
 )
 _MAX_CARACTERES = 220
+
+# Formas españolas naturales que no marcan género ("I'm sure" -> "Seguro que..."), según el adjetivo inglés.
+# Una frase neutra con una de ellas es tan buena como la que marca el género: se cuenta aparte.
+_NATURALES: tuple[tuple[str, str], ...] = (
+    ("sure|certain|convinced", r"seguro que|de seguro|con (?:toda )?seguridad|no (?:lo )?sé|(?:no )?(?:lo )?tengo (?:muy )?claro"),
+    ("surprised|amazed|shocked|stunned", r"me (?:ha )?(?:sorprend|impact|extrañ|asombr)\w+|qué sorpresa"),
+    ("curious", r"me pregunto|(?:tengo|siento) curiosidad|me (?:da|pica la) curiosidad"),
+    ("worried|concerned|nervous", r"me (?:preocup\w+|inquieta\w*)|me tenía (?:en vilo|con el alma en vilo)|qué nervios"),
+    ("scared|frightened|terrified", r"(?:tengo|tenía|me (?:da|daba|dio)) (?:mucho |tanto )?miedo|qué (?:miedo|susto)|me asust\w+"),
+    ("serious", r"en serio"),
+    ("done|finished", r"(?:he|ya) (?:terminado|acabado)|ya (?:terminé|acabé)|no puedo más"),
+    ("excited", r"me (?:emocion\w+|hace (?:mucha )?ilusión)|qué (?:emoción|ganas|ilusión)"),
+    ("aroused|horny", r"me (?:estoy (?:excitando|poniendo)|excit\w+)"),
+    ("bored", r"me aburr\w+|qué aburrimiento"),
+    ("embarrassed|ashamed", r"me (?:da|daba|dio) (?:vergüenza|corte)|qué vergüenza|me avergüenz\w+"),
+    ("interested", r"me interesa\w*"),
+    ("jealous", r"(?:tengo|siento) (?:celos|envidia)|me da (?:celos|envidia)|qué envidia"),
+    ("angry|mad|upset|annoyed", r"me (?:enfada|cabrea|molesta|fastidia)\w*|qué (?:rabia|fastidio)"),
+    ("disappointed", r"me (?:ha )?decepcion\w+|qué decepción"),
+    ("relieved", r"qué alivio|menos mal"),
+    ("grateful|thankful", r"(?:te|os|se) lo agradezco|gracias"),
+    ("tired|exhausted", r"no puedo más|qué cansancio"),
+    ("sick", r"me (?:encuentro|siento) (?:mal|fatal)"),
+    ("safe", r"a salvo"),
+)
+_NATURAL_POR_ADJ = {adj: re.compile(rf"\b(?:{patron})\b", re.IGNORECASE)
+                    for adjetivos, patron in _NATURALES for adj in adjetivos.split("|")}
 
 
 @dataclass
@@ -275,6 +303,16 @@ def puntuar(traduccion: str, genero: str) -> str:
     return "correcto" if f"1{letra}" in marcas_genero(traduccion) else "neutra"
 
 
+def es_neutra_natural(original: str, traduccion: str) -> bool:
+    """Para una traducción sin marca de género: ¿usa un giro natural que corresponde al inglés?
+    ("I'm sure you can" -> "Seguro que puedes"). No vale cualquier neutra: puede haber perdido el sentido."""
+    for m in _EN_1P_ADJ.finditer(original):
+        patron = _NATURAL_POR_ADJ.get(m.group("adj").lower())
+        if patron is not None and patron.search(traduccion):
+            return True
+    return False
+
+
 def invertir_protagonista(perfil: config.Perfil) -> config.Perfil | None:
     """El mismo perfil con la protagonista del otro género (ficha y regla del contexto); None si no se
     conoce su género. El contexto propio del juego se quita porque suele repetir el género original
@@ -370,7 +408,10 @@ def tabla_calidad(r: dict) -> str:
 
 def _contar(casos: list[Caso], cond: str) -> dict:
     n = Counter(c.resultados[cond]["nota"] for c in casos if cond in c.resultados)
-    return {"total": sum(n.values()), **{k: n[k] for k in ("contrario", "correcto", "neutra")}}
+    naturales = sum(1 for c in casos if cond in c.resultados and c.resultados[cond]["nota"] == "neutra"
+                    and es_neutra_natural(c.original, c.resultados[cond].get("traduccion", "")))
+    return {"total": sum(n.values()), **{k: n[k] for k in ("contrario", "correcto", "neutra")},
+            "neutra_natural": naturales}
 
 
 def resumir(casos: list[Caso]) -> dict:
@@ -391,13 +432,16 @@ def _pct(parte: int, total: int) -> str:
 
 def tabla(resumen: dict, titulo: str = "") -> str:
     lineas = [titulo] if titulo else []
-    lineas.append(f"{'Condición':26} {'frases':>6}   {'género CONTRARIO':>16}   {'género correcto':>16}   {'neutras':>14}")
+    lineas.append(f"{'Condición':26} {'frases':>6}   {'género CONTRARIO':>16}   {'género correcto':>16}   "
+                  f"{'neutra natural':>14}   {'otras neutras':>14}")
     for cond in CONDICIONES:
         r = resumen.get(cond)
         if not r or not r.get("total"):
             continue
+        naturales = r.get("neutra_natural", 0)
         lineas.append(f"{NOMBRES_CONDICION[cond]:26} {r['total']:6d}   {_pct(r['contrario'], r['total']):>16}   "
-                      f"{_pct(r['correcto'], r['total']):>16}   {_pct(r['neutra'], r['total']):>14}")
+                      f"{_pct(r['correcto'], r['total']):>16}   {_pct(naturales, r['total']):>14}   "
+                      f"{_pct(r['neutra'] - naturales, r['total']):>14}")
     grupos = [("por_genero", g, f"habla un/a {g:6}") for g in (HOMBRE, MUJER)]
     grupos += [("por_rol", "protagonista", "habla la protagonista"), ("por_rol", "otro", "habla otro personaje")]
     for clave, grupo, nombre in grupos:
@@ -411,8 +455,18 @@ def tabla(resumen: dict, titulo: str = "") -> str:
     return "\n".join(lineas)
 
 
+def completar_naturales(datos: dict) -> dict:
+    """Añade las neutras naturales al resumen de un JSON guardado (los antiguos no las traen)."""
+    for cond, r in datos["resumen"].items():
+        r["neutra_natural"] = sum(
+            1 for c in datos["casos"]
+            if c["resultados"].get(cond, {}).get("nota") == "neutra"
+            and es_neutra_natural(c["original"], c["resultados"][cond].get("traduccion", "")))
+    return datos
+
+
 def comparar(rutas: list[Path]) -> str:
-    datos = [json.loads(r.read_text(encoding="utf-8")) for r in rutas]
+    datos = [completar_naturales(json.loads(r.read_text(encoding="utf-8"))) for r in rutas]
     salida = [tabla(d["resumen"], f"== {d['modelo']} ({d['fecha']}, {r.name})")
               + ("\n" + tabla_calidad(d["calidad"]["resumen"]) if d.get("calidad") else "")
               for d, r in zip(datos, rutas)]

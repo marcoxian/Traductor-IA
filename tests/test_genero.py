@@ -169,6 +169,22 @@ class TestSegundaYTerceraPersona(unittest.TestCase):
         self.assertEqual(marcas_genero("¡Tengo que estar... tranquilo...!"), {"1m"})
         self.assertEqual(marcas_genero("¿Estás... s-segura?"), {"2f"})
 
+    def test_huecos_del_medidor(self):
+        """«furioso», «bendecido» y adjetivos seguidos de «fuera», «dentro» o «qué» (estudio AE-5)."""
+        self.assertEqual(marcas_genero("¡Estoy furiosa contigo!"), {"1f"})
+        self.assertEqual(marcas_genero("Me siento bendecida."), {"1f"})
+        self.assertEqual(marcas_genero("He estado ocupada fuera toda la semana."), {"1f"})
+        self.assertEqual(marcas_genero("Me he quedado encerrado dentro del almacén."), {"1m"})
+        self.assertEqual(marcas_genero("No estoy segura qué hacer."), {"1f"})
+        self.assertEqual(corregir_primera_persona("Estoy furiosa.", HOMBRE), "Estoy furioso.")
+        self.assertEqual(corregir_primera_persona("Me siento bendecido de verdad.", MUJER),
+                         "Me siento bendecida de verdad.")
+        self.assertEqual(corregir_primera_persona("He estado ocupada fuera.", HOMBRE), "He estado ocupado fuera.")
+        self.assertEqual(corregir_primera_persona("No estoy seguro qué decir.", MUJER),
+                         "No estoy segura qué decir.")
+        # Uso no predicativo: no se toca
+        self.assertEqual(marcas_genero("El perro furioso ladra."), set())
+
     def test_adjetivos_coordinados(self):
         self.assertEqual(corregir_primera_persona("Estoy cansada y harta.", HOMBRE), "Estoy cansado y harto.")
         self.assertEqual(corregir_segunda_persona("¿Estás lista y muy preparada?", HOMBRE),
