@@ -221,6 +221,20 @@ MODISMOS: tuple[Modismo, ...] = (
             "cabreado, mosqueado, cabrear ('piss off' a secas = lárgate)", mal=_re(r"\bmead[oa]\b|\borina\w*|\bmeó\b")),
     Modismo("blow my mind", _re(rf"\bblow\w*\s+{_POS}\s+mind\b|\bmind[\s-]+blowing\b"),
             "alucinar, flipar, dejar sin palabras", mal=_re(r"\bexplot\w*\s+(?:la|mi|tu|su)\s+mente\b|\bsopl\w*")),
+    # "Try harder" es esforzarse más; el modelo puso "intentar más duro" o "tan duro" (5 de 18 en un juego).
+    # Solo se comprueba (sin pista: acierta casi siempre) y ``arreglar`` cambia las formas fijas.
+    Modismo("try harder", _re(r"\b(?:try|tries|tried|trying)\s+" + r"(?:(?:so|too|very|really|real|extra|even|much|"
+                              r"any|a\s+(?:little|bit|lot))\s+)*hard(?:er|est)?\b"),
+            "esforzarse (más), poner más empeño, intentarlo con más ganas",
+            mal=_re(r"\bint[eé]nt\w*(?:\s+(?!(?:ser|estar|parecer|sonar|verte|verse|mostrarte|mostrarse|ponerte|"
+                    r"ponerse|volverte|volverse)\b)[^\s.,;:!?¡¿…]+){0,3}?\s+(?:(?:m[aá]s|tan|muy)\s+)?"
+                    r"dur(?:[oa]s?|amente)\b")),
+    # "Teo found out the hard way" -> "Teo lo descubrió de la dura manera": es "por las malas". Solo al final de una
+    # oración ("We took the hard way up the hill" es un camino de verdad).
+    Modismo("the hard way", _re(r"\bthe\s+hard\s+way\b(?=\s*(?:[.!?,…;:)~*\"”'’-]|$|or\b|and\b))"),
+            "por las malas, a base de palos",
+            mal=_re(r"\b(?:dur[oa]|dif[ií]cil)\s+(?:manera|forma|camino|modo)\b|"
+                    r"\b(?:manera|forma|camino|modo)\s+(?:dur[oa]|dif[ií]cil)\b")),
     # Respuesta a "gracias": el modelo la tradujo mal 9 de cada 10 veces ("Eres bienvenida", "Está bien",
     # "¡Bienvenido!"). Solo cuenta si detrás viene un signo o el final ("You're welcome, Ana."): "You're
     # welcome to stay" y "You're always welcome here" sí son "bienvenido".
@@ -371,6 +385,25 @@ _DE_MIERDA = _re(r"\bde\s+mierda\b")
 _CADA_GOTA_PUNTOS_EN = _re(r"\bevery\.\s*last\.\s*drop\b")
 # "Cada soltar de semen", "Cada. Última. Gota", "Cada gota": la frase entera, sin lo que se inventó ("de semen")
 _CADA_SOLTAR_PUNTOS = _re(r"\bcada\W+(?:[uú]ltim[oa]\W+)?(?:soltar|gota)\b(?:\s+de\s+(?:semen|leche|corrida))?")
+_TRY_HARD = next(m for m in MODISMOS if m.clave == "try harder")
+_HARD_WAY = next(m for m in MODISMOS if m.clave == "the hard way")
+_HARD_EN = _re(r"\bhard(?:er|est)?\b")
+# "Try harder to convince her" -> "Intenta convencerla más duro"; "tried so hard" -> "intentado tan duro".
+# Entre "intentar" y "duro" no puede haber puntuación ("Inténtalo más, aún no está duro" no se toca) ni "ser",
+# "parecer"…: en "Intenta no ser tan duro" el "duro" describe a alguien y está bien.
+_INTENTAR_DURO = _re(r"\b(int[eé]nt\w*(?:\s+(?!(?:ser|estar|parecer|sonar|verte|verse|mostrarte|mostrarse|ponerte|"
+                     r"ponerse|volverte|volverse)\b)[^\s.,;:!?¡¿…]+){0,3}?)\s+(?:(m[aá]s|tan|muy)\s+)?"
+                     r"dur(?:[oa]|amente)\b")
+_GANAS = {"más": "con más ganas", "mas": "con más ganas", "tan": "con tantas ganas", "muy": "con muchas ganas",
+          "": "con ganas"}
+# "try extra hard not to yawn" -> "intentaré con mucha más fuerza no bostezar". Solo si detrás del "try" viene lo que
+# se intenta y no es fuerza física ("Try harder to push it" -> "empujarlo con más fuerza" está bien).
+_INTENTAR_FUERZA = _re(r"\b(int[eé]nt\w*(?:\s+[^\s.,;:!?¡¿…]+){0,2}?)\s+con\s+(?:(mucha)\s+)?(m[aá]s\s+)?fuerza\b")
+_TRY_ALGO_EN = _re(r"\b(?:try|tries|tried|trying)\b[^.!?]{0,25}?\bhard(?:er|est)?\s+(?:to|not|at|and)\b")
+_FISICO_EN = _re(r"\b(?:push|pull|squeez|press|hit|punch|kick|lift|grip|grab|hold|pound|thrust|throw|break|shove|"
+                 r"slam|bite|suck|ram|rub|lift|carry|open)\w*")
+_MANERA_DURA = _re(r"\b(?:de|por|a)\s+(?:la|el)\s+(?:(?:dur[oa]|dif[ií]cil)\s+(?:manera|forma|camino|modo)|"
+                   r"(?:manera|forma|camino|modo)\s+(?:dur[oa]|dif[ií]cil))\b")
 _BUENO_ELOGIO_EN = _re(r"\bgood\s+(?:girl|boy|man|dog|kitty|pup|puppy|lad|wife|woman|kid)\b")
 _BUENO_FEM = _re(r"\bbueno\s+(?=(?:chica|niña|perra|gatita|esposa|mujer|cría)\b)")
 _BUENO_MASC = _re(r"\bbueno\s+(?=(?:chico|niño|perro|hombre|gatito|muchacho|crío)\b)")
@@ -543,6 +576,15 @@ def _arreglar_calcos(original: str, r: str) -> str:
                                                  else "seremos una tumba"), r)
     if _DAMN_GOOD_EN.search(original) and not _MALO_EN.search(original):
         r = _cambiar(_DE_MIERDA, "de puta madre", r)  # "un mecánico de mierda" por "a damn good mechanic"
+    if _TRY_HARD.patron.search(original) and \
+            len(_HARD_EN.findall(original)) == len(_TRY_HARD.patron.findall(original)):
+        # todo "hard" del inglés es de "try hard": ningún "duro" de la traducción puede ser físico
+        r = _INTENTAR_DURO.sub(lambda m: f"{m.group(1)} {_GANAS[(m.group(2) or '').lower()]}", r)
+        if _TRY_ALGO_EN.search(original) and not _FISICO_EN.search(original):
+            r = _INTENTAR_FUERZA.sub(lambda m: f"{m.group(1)} con " + ("muchas " if m.group(2) else "")
+                                     + ("más " if m.group(3) else "") + "ganas", r)
+    if _HARD_WAY.patron.search(original):
+        r = _cambiar(_MANERA_DURA, "por las malas", r)
     if _BUENO_ELOGIO_EN.search(original):
         r = _cambiar(_BUENO_FEM, "buena ", r)
         r = _cambiar(_BUENO_MASC, "buen ", r)

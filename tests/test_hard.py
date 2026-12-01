@@ -1,7 +1,8 @@
 """"hard": difícil, duro (físico) o fuerte (intensidad). Frases inventadas."""
 import unittest
 
-from traductor import ambiguas
+from traductor import ambiguas, modismos
+from traductor.texto import evaluar_traduccion
 
 
 def sentido(texto: str) -> str | None:
@@ -65,6 +66,66 @@ class TestComprobarHard(unittest.TestCase):
             nota = ambiguas.nota_reintento(ambiguas.sentido_equivocado(original, mala))
             self.assertIn("hard", nota)
             self.assertNotIn("difícil", nota)
+
+
+class TestCalcosTryHarderHardWay(unittest.TestCase):
+    """"try harder" -> "intentar más duro" y "the hard way" -> "de la dura manera" (modismos.py)."""
+
+    def test_se_detecta_el_calco(self):
+        for original, mala in (
+                ("Try harder to wake him up, Lorna.", "Intenta despertarlo más duro, Lorna."),
+                ("I've tried so hard to forget that town.", "He intentado tan duro olvidar ese pueblo."),
+                ("Teo learned it the hard way.", "Teo lo aprendió de la dura manera."),
+                ("We can do this the easy way or the hard way.", "Podemos hacerlo por las buenas o de la forma difícil.")):
+            with self.subTest(original=original):
+                self.assertIn("calco", evaluar_traduccion(original, mala))
+
+    def test_bien_traducido_no_se_avisa(self):
+        for original, buena in (
+                ("Try harder to wake him up, Lorna.", "Esfuérzate más por despertarlo, Lorna."),
+                ("Teo learned it the hard way.", "Teo lo aprendió por las malas."),
+                ("We took the hard way up the hill.", "Tomamos el camino difícil colina arriba."),
+                ("Squeeze it harder!", "¡Apriétalo más fuerte!")):
+            with self.subTest(original=original):
+                self.assertNotIn("calco", evaluar_traduccion(original, buena))
+
+    def test_arreglo_en_codigo(self):
+        for original, mala, esperada in (
+                ("Try harder to wake him up, Lorna.", "Intenta despertarlo más duro, Lorna.",
+                 "Intenta despertarlo con más ganas, Lorna."),
+                ("I've tried so hard to forget that town.", "He intentado tan duro olvidar ese pueblo.",
+                 "He intentado con tantas ganas olvidar ese pueblo."),
+                ("I'll try extra hard not to yawn.", "Intentaré con mucha más fuerza no bostezar.",
+                 "Intentaré con muchas más ganas no bostezar."),
+                ("Teo learned it the hard way.", "Teo lo aprendió de la dura manera.", "Teo lo aprendió por las malas."),
+                ("The hard way, then.", "De la manera difícil, entonces.", "Por las malas, entonces.")):
+            with self.subTest(original=original):
+                self.assertEqual(modismos.arreglar(original, mala), esperada)
+
+    def test_lo_fisico_no_se_toca(self):
+        for original, traduccion in (
+                # "con más fuerza" es correcto si se empuja de verdad
+                ("Try harder to push the door open!", "¡Intenta abrir la puerta empujando con más fuerza!"),
+                # el "duro" es de otro "hard" de la frase
+                ("Try harder, it's not hard yet.", "Inténtalo más, todavía no está duro."),
+                ("Try harder!", "¡Inténtalo con más fuerza!"),
+                ("We took the hard way up the hill.", "Tomamos el camino difícil colina arriba.")):
+            with self.subTest(original=original):
+                self.assertEqual(modismos.arreglar(original, traduccion), traduccion)
+
+    def test_duro_que_describe_a_alguien_no_se_toca(self):
+        for original, buena in (
+                ("Try harder not to be so strict.", "Intenta no ser tan duro."),
+                ("Try hard not to look so tough.", "Intenta no parecer tan duro."),
+                ("Try harder not to be too strict with Lorna.", "Intenta no ser demasiado duro con Lorna.")):
+            with self.subTest(original=original):
+                self.assertEqual(modismos.arreglar(original, buena), buena)
+                self.assertNotIn("calco", evaluar_traduccion(original, buena))
+
+    def test_pista_no_nombra_la_forma_mala(self):
+        for m in modismos.MODISMOS:
+            if m.clave in ("try harder", "the hard way"):
+                self.assertNotRegex(m.sentido, r"dur[oa]|dif[ií]cil|fuerza")
 
 
 if __name__ == "__main__":

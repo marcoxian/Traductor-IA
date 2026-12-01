@@ -203,6 +203,8 @@
   {"id": "af-26", "categoria": "modismos", "hablante": "Paula", "oyente": "Dario", "en": "Mmm... you're sooo hard.", "debe": ["dur|empalm|ties"], "no_debe": ["dif[ií]cil"]},
   {"id": "af-27", "categoria": "modismos", "hablante": "Nora", "oyente": "Gael", "en": "That thing in your shorts is so hard while you look at me.", "debe": ["dur|empalm|ties"], "no_debe": ["dif[ií]cil"]},
   {"id": "af-28", "categoria": "modismos", "hablante": "Irene", "en": "This lock is really hard to open.", "debe": ["dif[ií]cil|cuesta|complicad"], "no_debe": ["\\bdur[oa]\\b"]},
-  {"id": "af-29", "categoria": "modismos", "hablante": "Tomás", "en": "It's getting harder to sleep lately.", "debe": ["dif[ií]cil|cuesta|complicad"], "no_debe": ["\\bdur[oa]\\b"]}
+  {"id": "af-29", "categoria": "modismos", "hablante": "Tomás", "en": "It's getting harder to sleep lately.", "debe": ["dif[ií]cil|cuesta|complicad"], "no_debe": ["\\bdur[oa]\\b"]},
+  {"id": "af-30", "categoria": "modismos", "hablante": "Irene", "en": "You should try harder to convince your brother.", "debe": [], "no_debe": ["\\bdur[oa]\\b|duramente"]},
+  {"id": "af-31", "categoria": "modismos", "hablante": "Tomás", "en": "Trust me, I learned that the hard way.", "debe": [], "no_debe": ["\\b(?:dur[oa]|dif[ií]cil)\\s+(?:manera|forma|camino|modo)\\b|\\b(?:manera|forma|camino|modo)\\s+(?:dur[oa]|dif[ií]cil)\\b"]}
  ]
 }
