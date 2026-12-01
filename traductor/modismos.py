@@ -17,6 +17,7 @@ Las frases de las pruebas son inventadas; los patrones salen de fallos vistos en
 from __future__ import annotations
 
 import re
+import unicodedata
 from dataclasses import dataclass
 
 __all__ = ["Modismo", "MODISMOS", "terminos", "calcos", "nota_reintento", "arreglar"]
@@ -30,7 +31,7 @@ _ELOGIO = (r"(?:hot|perfect|beautiful|gorgeous|amazing|awesome|incredible|great|
 _ANTES = r"(?:\{[^}]*\}|\\[A-Za-z]+(?:\[[^\]]*\]|<[^>]*>)?|[\s\"'‘’“”*(]|\.\.\.|…)*"
 _DESPUES = r"(?:\{[^}]*\}|\\[A-Za-z]+(?:\[[^\]]*\]|<[^>]*>)?|[\s\"'’”*)])*"
 # A quién se despide: [mc], \N[1], un nombre con mayúscula ("Later, Ana.") o un apelativo ("Later, bro.").
-_VOCATIVO = (r"(?:\[\w+\]|\\[A-Za-z]+\[\d+\]|(?-i:[A-Z][\w'’-]*)(?:\s+(?-i:[A-Z][\w'’-]*))?|"
+_VOCATIVO = (r"(?:\[\w+(?:[!.]\w+)*\]|\\[A-Za-z]+\[\d+\]|(?-i:[A-Z][\w'’-]*)(?:\s+(?-i:[A-Z][\w'’-]*))?|"
              r"bro|buddy|dude|man|guys|girls?|babe|kids?|sis|pal|mate|honey|sweetie|everyone|everybody|folks|"
              r"all|then)")
 
@@ -58,7 +59,13 @@ _FUCK_SEXO = (
     # sustantivo: "a good fuck", "fuck buddy", "hate-fucked", "much fucking", "start fucking!"
     r"\b(?:good|great|quick|amazing|luxurious)\s+fuck\b|\bfuck[\s-]*(?:buddy|buddies|toy|doll|boy|girl|fest)\w*|"
     r"\bhate[\s-]fuck\w*|\b(?:much|more|less|some|any|good|great|love|enjoy|about|without)\s+fucking\b|"
-    r"\b(?:start|stop|keep|go|be|been|was|were|are|is|am)\s+fucking\b(?=\s*(?:[,.!?…\[{]|$))")
+    r"\b(?:start|stop|keep|go|be|been|was|were|are|is|am|['’]re)\s+fucking\b(?=\s*(?:[,.!?…\[{]|$))|"
+    # más formas de sexo que daban avisos falsos en un juego ("FUCK MEEE!", "feel like fucking", "end up fucking",
+    # "no longer fucking", "good of a fuck", "fucking these girls", "be thoroughly fucked", "shit and fuck")
+    r"\bfu+ck\s+me{2,}\b|\b(?:feel|felt|feeling|feels)\s+like\s+fucking\b|\b(?:end|ends|ended|ending)\s+up\s+"
+    r"fucking\b|\bno\s+longer\s+fucking\b|\bof\s+an?\s+fuck\b|\bfucking\s+(?:these|those)\s+(?:girls?|women|guys?|"
+    r"men|chicks)\b|\b(?:get|gets|got|getting|be|been|being)\s+\w+ly\s+fucked\b(?!\s+up)|"
+    r"\b(?:and|or)\s+fuck\b(?=\s*(?:more\b|[.!?…]|$))|\bfuck\s+(?:this|that|her|my|your)\s+(?:ass|pussy|cunt|mouth|tits)\b")
 _LIO = r"\b(?:mess|chaos|fuss|ruckus|commotion|racket|shitshow|clusterfuck)\b"
 
 
@@ -86,7 +93,9 @@ MODISMOS: tuple[Modismo, ...] = (
             "arrasar, ser la leche (en positivo)", mal=_re(r"\bpatadas?\s+(?:en\s+el\s+)?culo")),
     Modismo("damn good", _re(r"\b(?:damn(?:ed)?|fucking|bloody)\s+(?:good|well|fine|great)\b"),
             "buenísimo, de puta madre, jodidamente bueno",
-            mal=_re(r"\bmaldit[oa]s?\s+(?:buen[oa]?s?|bien|gran(?:de)?s?|mejor(?:es)?)\b"), pista=True),
+            # "She's a damn good mechanic" -> "mecánica de mierda": dice lo contrario (mo-02)
+            mal=_re(r"\bmaldit[oa]s?\s+(?:buen[oa]?s?|bien|gran(?:de)?s?|mejor(?:es)?)\b|\bde\s+mierda\b"),
+            pista=True),
     Modismo("a hell of a", _re(r"\bhell\s+of\s+an?\b"),
             "menudo/menuda..., un ... de la leche (en positivo, no 'de mierda' ni 'demoníaco')",
             mal=_re(r"\bdemon[ií]ac[oa]s?\b|\bde\s+mierda\b|\bmaldit[oa]s?\s+buen"),
@@ -183,7 +192,8 @@ MODISMOS: tuple[Modismo, ...] = (
     Modismo("can't wait to", _re(r"\bcan['’]?t\s+wait\s+(?:to|for|until|till)\b"),
             "estar deseando, morirse de ganas de, qué ganas de (no 'no puedo esperar por')",
             mal=_re(r"\bno\s+(?:puedo|puedes|puede|podemos|podéis|pueden)\s+esperar\s+(?:por|para|a)\b"), pista=True),
-    Modismo("I can tell", _re(r"\bi\s+can\s+tell\b(?!\s+(?:you|him|her|them|everyone|anyone|people)\s+"
+    # "Not sure what else I can tell you" / "That's all I can tell you" sí es "decirte"
+    Modismo("I can tell", _re(r"(?<!what\s)(?<!else\s)(?<!all\s)\bi\s+can\s+tell\b(?!\s+(?:you|him|her|them|everyone|anyone|people)\s+"
                               r"(?:that|this|plainly|something|what|about|how|why|a|the)\b)"),
             "se nota, ya se ve, ya lo veo", mal=_re(r"\bpuedo\s+(?:decir(?:te|le|lo|os)?|verlo)\b")),
     Modismo("make it happen", _re(r"\bmake\s+(?:it|that|this)\s+happen\b"), "conseguirlo, hacerlo realidad",
@@ -192,8 +202,9 @@ MODISMOS: tuple[Modismo, ...] = (
             mal=_re(r"\bsellad[oa]s\b")),   # la pista no bastaba (banco cc-16): se arregla en código
     Modismo("I owe you", _re(r"\bowe\s+you\s+(?:for|one|big)\b"), "te debo una", mal=_re(r"\bte\s+debo\s+por\b")),
     # "every last drop of cum" -> "cada soltar de semen" (3 veces en un juego): se arregla también en código
-    Modismo("every last drop", _re(r"\bevery\s+(?:last\s+)?drop\b"), "hasta la última gota",
-            mal=_re(r"\bcada\s+soltar\b")),
+    # y "Every. Last. Drop." (partida con puntos) -> "Cada soltar de semen"
+    Modismo("every last drop", _re(r"\bevery\W+(?:last\W+)?drop\b"), "hasta la última gota",
+            mal=_re(r"\bcada\W+soltar\b")),
     Modismo("what was that about", _re(r"\bwhat\s+was\s+that\s+(?:all\s+)?about\b"),
             "¿a qué ha venido eso?, ¿y eso?", mal=_re(r"\bse\s+trataba\s+eso\b|\bde\s+qu[eé]\s+se\s+trataba\b")),
     Modismo("break a leg", _re(r"\bbreak\s+a\s+leg\b"), "mucha suerte",
@@ -240,7 +251,8 @@ _DESPUES_SUELTO = re.compile(r"\b([Dd])espu[eé]s\b(?!\s+de\b)")
 _SOLO_WELCOME = _re(rf"^{_ANTES}(?:\w+[.!]+\s+)?you(?:['’]re|\s+are)\s+(?:so\s+|very\s+|most\s+)?welcome,?\s*"
                     rf"(?:{_VOCATIVO}\s*)?[.!]*{_DESPUES}$")
 # Inicio de frase: principio, tras . ! ? … o tras ¡, comillas, etiquetas y códigos.
-_INICIO = r"(?:^|(?<=[.!?…¡\"'“‘*}\]>])|(?<=[.!?…]\s))"
+# También tras una coma o una acotación ("En cualquier caso, eres bienvenida", "*risita* Eres bienvenido").
+_INICIO = r"(?:^|(?<=[.!?…¡\"'“‘*}\]>])|(?<=[.!?…,*]\s))"
 _ERES_BIENVENIDO = re.compile(
     _INICIO + r"(?:(?:t[uú]|usted)\s+)?(?:eres|es|est[aá]s|est[aá]n?|te\s+est[aá]s)\s+(?:muy\s+)?bienvenid[oa]s?\b",
     re.IGNORECASE)
@@ -333,7 +345,7 @@ _ESCUCHO = _re(r"\b(te|lo|la|os)\s+escucho\b")
 # "Nunca sabes." / "Nunca sabes lo que..." -> "Nunca se sabe..."; no "Nunca sabes tu suerte"
 _NUNCA_SABES = _re(r"\bnunca\s+sabes\b(?=\s*(?:[,.!?…;:]|$)|\s+(?:lo|qué|cuándo|cómo|si|dónde|quién|cuál|cuánto)\b)")
 _TIENES_BUEN_PUNTO = _re(r"\b(tienes|haces|has\s+hecho|tiene|hace|ha\s+hecho)\s+(?:un\s+)?(?:muy\s+)?buen\s+punto\b")
-_BUEN_PUNTO_SOLO = _re(r"(?:(?<=^)|(?<=[¡¿.!?…]\s)|(?<=[¡¿\"«“*}]))(?:un\s+)?buen\s+punto\b(?=\s*[,.!…]|\s*$)")
+_BUEN_PUNTO_SOLO = _re(r"(?:(?<=^)|(?<=[¡¿.!?…*]\s)|(?<=[¡¿\"«“*}]))(?:un\s+)?buen\s+punto\b(?=\s*[,.!…]|\s*$)")
 _UN_BUEN_PUNTO = _re(r"\bun\s+(?:muy\s+)?buen\s+punto\b")
 _MI_PLACER = _re(r"(?:(?<=^)|(?<=[¡¿.!?…]\s)|(?<=[¡¿\"«“*}]))mi\s+placer\b|\b(es|fue|ha\s+sido|será)\s+mi\s+placer\b")
 _MEDIO_RARO = _re(r"\bmedi[oa]\s+(rar|crud)([oa]s?)\b")
@@ -352,6 +364,13 @@ _SEE_YOU = _re(r"\bsee(?:ing)?\s+you\b")
 _LABIOS_SELLADOS = _re(r"\b(mis|nuestros)\s+labios\s+(?:están|estarán|permanecerán|quedan)\s+sellados\b")
 _RINCON_DEL_OJO = _re(r"\b(?:con|desde|por|en)\s+(?:el|un|la|una)\s+(?:rinc[oó]n|esquina)\s+"
                       r"(?:del?\s+(?:(?:su|mi|tu)\s+)?ojo)\b")
+_DAMN_GOOD_EN = _re(r"\b(?:damn(?:ed)?|fucking|bloody)\s+(?:good|great|fine)\b")
+# Si el original también dice algo malo ("shitty", "crap"), "de mierda" puede venir de ahí: no se toca.
+_MALO_EN = _re(r"\b(?:shit\w*|crap\w*|bad|worse|worst|terrible|awful|suck\w*|lousy|trash|garbage|useless)\b")
+_DE_MIERDA = _re(r"\bde\s+mierda\b")
+_CADA_GOTA_PUNTOS_EN = _re(r"\bevery\.\s*last\.\s*drop\b")
+# "Cada soltar de semen", "Cada. Última. Gota", "Cada gota": la frase entera, sin lo que se inventó ("de semen")
+_CADA_SOLTAR_PUNTOS = _re(r"\bcada\W+(?:[uú]ltim[oa]\W+)?(?:soltar|gota)\b(?:\s+de\s+(?:semen|leche|corrida))?")
 _BUENO_ELOGIO_EN = _re(r"\bgood\s+(?:girl|boy|man|dog|kitty|pup|puppy|lad|wife|woman|kid)\b")
 _BUENO_FEM = _re(r"\bbueno\s+(?=(?:chica|niña|perra|gatita|esposa|mujer|cría)\b)")
 _BUENO_MASC = _re(r"\bbueno\s+(?=(?:chico|niño|perro|hombre|gatito|muchacho|crío)\b)")
@@ -374,8 +393,8 @@ def _frase_entera(original: str, traduccion: str) -> str:
 # Acotaciones de sonido entre asteriscos mal traducidas: inglés -> (bien, formas malas conocidas).
 # Solo se cambia si la traducción es una de las malas; cualquier otra se respeta.
 _ACOTACIONES = {
-    "gasp": ("ahoga un grito", {"asfixia", "asfixio", "asfixiado", "¡joder!", "joder"}),
-    "gasps": ("ahoga un grito", {"asfixia", "asfixio", "asfixiado", "¡joder!", "joder"}),
+    "gasp": ("ahoga un grito", {"asfixia", "asfixio", "asfixiado", "¡joder!", "joder", "¡joder"}),
+    "gasps": ("ahoga un grito", {"asfixia", "asfixio", "asfixiado", "¡joder!", "joder", "¡joder"}),
     "huff": ("jadeo", {"asfixia", "asfiado", "asfixio"}),
     "huffs": ("resopla", {"asfixia", "asfiado", "asfixio"}),
     "gulp": ("traga saliva", {"guloso", "gulp", "glotón"}),
@@ -408,9 +427,35 @@ _ACOTACIONES_FIJAS = {
     "indistinct mumbling": "murmullo ininteligible", "inaudible mumbling": "murmullo inaudible",
     "moaning": "gimiendo", "gag": "arcada", "gags": "arcada", "quietly": "en voz baja",
     "silently": "en silencio", "humming a tune": "tarareando", "knock, knock": "toc, toc",
+    "knock knock": "toc, toc", "knock": "toc", "knocks": "toc", "muffled": "voz ahogada", "hic": "hip",
+    "hiccup": "hip", "cough cough": "cof, cof", "cough, cough": "cof, cof", "sniff sniff": "snif, snif",
+    "sniff, sniff": "snif, snif", "blush": "se sonroja", "blushes": "se sonroja", "blushing": "sonrojándose",
     "gulp, gulp": "glup, glup", "gulp, gulp, gulp": "glup, glup, glup", "glug, glug": "glu, glu",
+    "groan": "gruñe", "groans": "gruñe", "loud groan": "gruñe fuerte", "loud moan": "gime fuerte",
+    "burp": "eructa", "burps": "eructa", "loud burp": "eructa fuerte", "slurp": "sorbe", "slurps": "sorbe",
+    "scream": "grita", "screams": "grita", "yell": "grita", "yells": "grita", "hums": "tararea",
+    "voice cracks": "se le quiebra la voz", "deep breath": "respira hondo", "whisper": "susurra",
+    "long breath": "respira hondo", "snort": "resopla", "snorts": "resopla", "whistle": "silba",
+    "whistles": "silba", "buzz": "bzz", "glug": "glu",
 }
 _ASTERISCOS = re.compile(r"\*([^*\n]{1,30})\*")
+
+
+def acotacion_conocida(en: str) -> str | None:
+    """Traducción fija de una acotación inglesa ("pant" -> "jadea", "gasps" -> "ahoga un grito") o None."""
+    clave = (en or "").strip().lower().rstrip(".!…")
+    if clave in _ACOTACIONES_FIJAS:
+        return _ACOTACIONES_FIJAS[clave]
+    if clave in _ACOTACIONES:
+        return _ACOTACIONES[clave][0]
+    return None
+
+
+def _sitio(texto: str, m: re.Match) -> str:
+    """Dónde va la acotación: "solo", "inicio", "fin" o "medio" (sin contar etiquetas ni signos)."""
+    antes = re.search(r"[^\W\d_]", _ETIQUETA.sub("", texto[:m.start()]))
+    despues = re.search(r"[^\W\d_]", _ETIQUETA.sub("", texto[m.end():]))
+    return "solo" if not (antes or despues) else "inicio" if not antes else "fin" if not despues else "medio"
 
 
 def _arreglar_acotaciones(original: str, r: str) -> str:
@@ -423,8 +468,12 @@ def _arreglar_acotaciones(original: str, r: str) -> str:
         return r
     spans = list(_ASTERISCOS.finditer(r))
     if spans and len(spans) == len(en):
-        for e, m in reversed(list(zip(en, spans))):
-            actual = m.group(1).strip().lower().rstrip(".!…")
+        sitios_o = [_sitio(original, m) for m in _ASTERISCOS.finditer(original)]
+        for e, m, sitio_o in reversed(list(zip(en, spans, sitios_o))):
+            # "*loud moan* Damn! O-OOH!" -> "¡Mierda... *ooh!*": la del final es el "O-OOH", no la acotación
+            if _sitio(r, m) != sitio_o:
+                continue
+            actual = m.group(1).strip().lower().lstrip("¡¿").rstrip(".!…")
             if e in _ACOTACIONES_FIJAS:
                 bien = _ACOTACIONES_FIJAS[e]
                 if actual == bien:
@@ -433,7 +482,10 @@ def _arreglar_acotaciones(original: str, r: str) -> str:
                 bien = _ACOTACIONES[e][0]
             else:
                 continue
-            r = r[:m.start(1)] + (bien.upper() if m.group(1).isupper() else bien) + r[m.end(1):]
+            inicio = m.start(1)
+            if "!" in m.group(1) and r[:m.start()].endswith("¡"):  # "¡*gemido largo!*" -> "*gime fuerte*"
+                r, inicio = r[:m.start() - 1] + r[m.start():], inicio - 1
+            r = r[:inicio] + (bien.upper() if m.group(1).isupper() else bien) + r[inicio + len(m.group(1)):]
         return r
     if not spans and len(en) == 1 and _ASTERISCOS.sub("", _solo(original)).strip(" .!?…~") == "":
         nucleo = re.sub(r"^[\W_]+|[\W_]+$", "", _solo(r)).lower()
@@ -482,15 +534,49 @@ def _arreglar_calcos(original: str, r: str) -> str:
         r = _cambiar(_TE_VERE, "nos vemos", r)
     if re.search(r"\bcorner\s+of\s+(?:his|her|my|your)\s+eyes?\b", original, _I):
         r = _cambiar(_RINCON_DEL_OJO, "por el rabillo del ojo", r)
-    if re.search(r"\bevery\s+(?:last\s+)?drop\b", original, _I):
+    if _CADA_GOTA_PUNTOS_EN.search(original):
+        r = _CADA_SOLTAR_PUNTOS.sub("Hasta. La. Última. Gota", r)
+    elif re.search(r"\bevery\W+(?:last\W+)?drop\b", original, _I):
         r = re.sub(r"\bcada\s+soltar\b", lambda m: _como(m.group(0), "hasta la última gota"), r, flags=_I)
     if re.search(r"\blips\s+are\s+sealed\b", original, _I):
         r = _LABIOS_SELLADOS.sub(lambda m: _como(m.group(0), "seré una tumba" if m.group(1).lower() == "mis"
                                                  else "seremos una tumba"), r)
+    if _DAMN_GOOD_EN.search(original) and not _MALO_EN.search(original):
+        r = _cambiar(_DE_MIERDA, "de puta madre", r)  # "un mecánico de mierda" por "a damn good mechanic"
     if _BUENO_ELOGIO_EN.search(original):
         r = _cambiar(_BUENO_FEM, "buena ", r)
         r = _cambiar(_BUENO_MASC, "buen ", r)
     return r
+
+
+def _sin_tildes(texto: str) -> str:
+    return "".join(c for c in unicodedata.normalize("NFD", texto) if unicodedata.category(c) != "Mn").casefold()
+
+
+def quitar_pista_copiada(original: str, traduccion: str) -> str:
+    """El modelo copió la explicación de la pista en la traducción: "Y de nada, no hay de qué (respuesta a
+    'gracias'; no es 'bienvenido')." pasa a "Y de nada.". Se deja la primera opción de la pista, y si solo copió el
+    paréntesis, se quita el paréntesis. Solo con pistas de modismos que el inglés dice."""
+    if not original or not traduccion or "(" not in traduccion:
+        return traduccion
+    plano = _sin_tildes(traduccion)
+    for m in MODISMOS:
+        if not m.pista or "(" not in m.sentido or not m.patron.search(original):
+            continue
+        sentido = _sin_tildes(m.sentido)
+        parentesis = sentido[sentido.index("("):]
+        if "(" in original or parentesis not in plano:
+            continue
+        i = plano.index(parentesis)
+        entera = sentido.rstrip()
+        inicio = plano.rfind(entera[:entera.index("(")].rstrip(), 0, i + 1)
+        if inicio >= 0 and plano.startswith(entera, inicio):
+            primera = m.sentido.split(",")[0].split("(")[0].strip(" '")
+            if traduccion[inicio].isupper():
+                primera = primera[0].upper() + primera[1:]
+            return (traduccion[:inicio] + primera + traduccion[inicio + len(entera):]).replace("  ", " ")
+        return re.sub(r"\s+$", "", traduccion[:i]) + traduccion[i + len(parentesis):]
+    return traduccion
 
 
 def arreglar(original: str, traduccion: str) -> str:
@@ -515,7 +601,8 @@ def arreglar(original: str, traduccion: str) -> str:
     """
     if not original or not traduccion:
         return traduccion
-    r = _arreglar_exclamacion(original, traduccion)
+    r = quitar_pista_copiada(original, traduccion)
+    r = _arreglar_exclamacion(original, r)
     r = _arreglar_calcos(original, r)
     r = _arreglar_acotaciones(original, r)
     if _NO_ES_ASI.patron.search(original):
@@ -525,7 +612,7 @@ def arreglar(original: str, traduccion: str) -> str:
         r = _DESPUES_SUELTO.sub(lambda m: (sustituto[0].upper() if m.group(1) == "D" else sustituto[0])
                                 + sustituto[1:], r)
     if _WELCOME.patron.search(original) and not _WELCOME.bien.search(r):
-        r = _ERES_BIENVENIDO.sub("De nada", r)
+        r = _ERES_BIENVENIDO.sub(lambda m: "de nada" if r[:m.start()].rstrip().endswith(",") else "De nada", r)
         if _SOLO_WELCOME.search(original):
             r = _BIENVENIDO_SOLO.sub("De nada", r)
     return r

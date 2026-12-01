@@ -1033,3 +1033,51 @@ def neutralizar_genero(texto: str) -> str | None:
     for patron, sustituto in _NEUTRAS:
         nuevo = patron.sub(sustituto, nuevo)
     return None if marcas_genero(nuevo) else nuevo
+
+
+# --------------------------------------------------------------------------- Narración en 3.ª persona
+# "He grabbed her butt and..." (narrador) -> "Le cogí el trasero y..." o "He sat by the door" -> "Me senté
+# junto a la puerta": el modelo cuenta en 1.ª persona lo que el narrador cuenta de otro. Si el inglés no dice nada de
+# "yo" (ni de "tú") y empieza una oración con "He/She/They", un "me", "mi" o "yo" en la traducción es inventado.
+_EN_YO_O_TU = re.compile(r"(?<![\w'’])(?:i|i['’](?:m|ve|ll|d)|me|my|mine|myself|we|we['’](?:re|ve|ll|d)|us|our|"
+                         r"ours|ourselves|let['’]s|you|you['’](?:re|ve|ll|d)|your|yours|yourself)(?![\w'’])",
+                         re.IGNORECASE)
+_EN_ORACION_3P = re.compile(r"(?:^|[.!?…]\s+)\W*(?:He|She|They)\s+[a-z]")
+# "mío/mía" solo con tilde: sin ella es un nombre ("Mio") y daba avisos falsos ("Saluda a Mio")
+_ES_YO = re.compile(r"(?<![^\W\d_])(?:yo|me|mi|mis|m[ií]|conmigo|míos?|mías?)(?![^\W\d_])", re.IGNORECASE)
+# Verbo en 1.ª persona sin pronombre: "Le cogí el culo y sonreí", "La empujé contra la pared". Pretérito o futuro
+# acabado en "-é"/"-í" (en 3.ª sería "-ó"/"-á") y los pretéritos irregulares. "traje" y "vine" no: son nombres.
+_ES_VERBO_YO = re.compile(r"(?<![^\W\d_])(?:[^\W\d_]{3,}[éí]|hice|tuve|puse|dije|estuve|quise|supe|pude|anduve|"
+                          r"conduje|fui)(?![^\W\d_])", re.IGNORECASE)
+_NO_VERBO_YO = {
+    "aquí", "allí", "así", "ahí", "esté", "porqué", "también", "café", "bebé", "puré", "comité", "bidé", "chalé",
+    "consomé", "canapé", "cliché", "carné", "bufé", "parqué", "corsé", "cabaré", "chimpancé", "rubí", "esquí",
+    "maniquí", "jabalí", "bisturí", "colibrí", "frenesí", "alhelí", "pirulí", "iraní", "israelí", "marroquí",
+    "paquistaní", "saudí", "zahorí", "olé",
+}
+
+
+def _verbo_en_primera(traduccion: str) -> bool:
+    for m in _ES_VERBO_YO.finditer(traduccion):
+        palabra = m.group(0)
+        if palabra.lower() in _NO_VERBO_YO:
+            continue
+        # Con mayúscula a mitad de frase es un nombre ("José", "Noé"), no un verbo
+        antes = traduccion[:m.start()].rstrip()
+        if palabra[0].isupper() and antes and antes[-1] not in ".!?…¡¿«\"—-":
+            continue
+        return True
+    return False
+
+
+def narracion_en_primera(original: str, traduccion: str) -> bool:
+    """True si una narración en 3.ª persona ("She sat on the bed.") se tradujo en 1.ª ("Me senté en la cama.",
+    "Le cogí el culo y sonreí."). Con comillas en el inglés no se mira: lo citado puede ir en 1.ª persona."""
+    if not original or not traduccion or _COMILLAS.search(original) or "“" in original:
+        return False
+    if len(re.findall(r"[A-Za-z]+", original)) < 4 or _EN_YO_O_TU.search(original):
+        return False
+    if not _EN_ORACION_3P.search(original.strip()):
+        return False
+    resto = _COMILLAS.sub(" ", traduccion)
+    return bool(_ES_YO.search(resto)) or _verbo_en_primera(resto)

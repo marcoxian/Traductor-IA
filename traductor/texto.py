@@ -13,11 +13,11 @@ from functools import lru_cache
 from pathlib import Path
 
 # genero.py y espana.py no importan nada del paquete: no hay ciclo de importación.
-from . import modismos
+from . import acotaciones, modismos
 from .espana import a_espanol_de_espana
 from .gramatica import (arreglar_determinantes, arreglar_tratamiento_vocativo, imperativo_negativo_mal,
                         tartamudeo_como_yo, tiempo_verbal_imposible)
-from .genero import corregir_primera_persona, es_genero_marcado
+from .genero import corregir_primera_persona, es_genero_marcado, narracion_en_primera
 
 # --------------------------------------------------------------------------- Regex
 # Etiquetas que la traducción DEBE conservar (se comparan con conteo):
@@ -422,18 +422,34 @@ def reinsertar_saltos(traducido: str, segmentos_originales: list[str]) -> str:
     espacios = [i for i, c in enumerate(traducido) if c == " "]
     elegidos: list[int] = []
     acumulado = 0
-    for seg in segmentos_originales[:-1]:
+    previo = ""
+
+    def _dentro(texto: str) -> tuple[bool, bool]:
+        """(dentro de una acotación *…*, dentro de un paréntesis) al final de ``texto``."""
+        return texto.count("*") % 2 == 1, texto.count("(") > texto.count(")")
+
+    for i, seg in enumerate(segmentos_originales[:-1]):
         acumulado += len(seg.strip())
+        previo += seg
         objetivo = acumulado / total * len(traducido)
         candidatos = [s for s in espacios if not elegidos or s > elegidos[-1]]
         if not candidatos:
             break
         # Si en inglés el salto iba tras un final de frase, se prefiere un final de frase cercano
-        fin_de_frase = seg.rstrip()[-1:] in ".!?…)"
+        fin_de_frase = seg.rstrip()[-1:] in ".!?…)*"
         bonus = 0.25 * len(traducido) if fin_de_frase else 0
+        # "*pout*\n(Now I...)": el salto va justo antes del paréntesis o la acotación, nunca dentro de una
+        # acotación ("*hace un\npuchero*") ni de un paréntesis que en el original no lo tenía.
+        sigue = segmentos_originales[i + 1].lstrip()[:1]
+        estado = _dentro(previo)
 
         def puntuacion(s: int) -> float:
-            return abs(s - objetivo) - (bonus if traducido[s - 1] in ".!?…)" else 0)
+            p = abs(s - objetivo) - (bonus if traducido[s - 1] in ".!?…)*" else 0)
+            if sigue and sigue in "(*" and re.match(r"[¿¡]*" + re.escape(sigue), traducido[s + 1:]):
+                p -= 0.5 * len(traducido)
+            if _dentro(traducido[:s]) != estado:
+                p += len(traducido)
+            return p
 
         elegidos.append(min(candidatos, key=puntuacion))
     salida = list(traducido)
@@ -922,6 +938,7 @@ def postprocesar_traduccion(texto: str, original: str = "") -> str:
     r = _aplicar_locales(r, orig_low, "erratas_nombres")
 
     # 6c. Correcciones gramaticales, modismos frecuentes y fugas a otros idiomas
+    r = acotaciones.recolocar(original, r)  # "(Is he…?)" -> "¿Está…?" pasa a "(¿Está…?)"; "*pant* Oh" -> "Oh"
     r = modismos.arreglar(original, r)   # "Later." -> "Después" y "You're welcome" -> "Eres bienvenida"
     r = re.sub(r"\bBella come sempre\b", "Preciosa, como siempre", r, flags=re.IGNORECASE)
     r = re.sub(r"\bMój się(?:\s+na\s+niej)?\b", "Enséñamelo", r, flags=re.IGNORECASE)
@@ -1260,7 +1277,10 @@ _PESO_PROBLEMA = {
     "imperativo_negativo": 25,  # "Don't pretend" -> "No finge"
     "tartamudeo": 25,           # "I-It threw her" -> "Yo... la lanzó"
     "tiempo_verbal": 25,        # "as you fuck me" -> "mientras me follaré"
-    "apodo_inventado": 10,      # "Marcos" -> "Honesto Marcos" (solo aviso, ver abajo)
+    "parentesis": 20,           # "(Is he…?)" -> "¿Está…?": el pensamiento parece dicho en voz alta
+    "acotacion": 20,            # "*muffled* Help!" -> "¡Socorro!" (ver traductor.acotaciones)
+    "narracion_1p": 30,         # "He leaned on the window" -> "Me apoyé en la ventana" (narrador)
+    "apodo_inventado": 10,     # "Marcos" -> "Honesto Marcos" (solo aviso, ver abajo)
     "ustedes": 5,               # "ustedes" con confianza: en España es "vosotros" (solo aviso, ver abajo)
 }
 
@@ -1273,8 +1293,11 @@ _HONEST_EN = re.compile(r"honest", re.IGNORECASE)
 # frases reales, al pedirle "vosotros" deja de decir "ustedes" en 20, pero 7 salen peor ("¿Qué piensan tú
 # dos?", "podéis irte cuando quieráis"). Se queda como aviso para el repaso a mano y para los datos de v6.
 # "genero_oyente" lo añade el traductor (necesita saber a quién se habla; ver personajes.oyente_contradicho).
+# "parentesis" y "narracion_1p": el reintento los arregla (medido en frases inventadas, 2026-11-28). "acotacion"
+# NO: el reintento pone los asteriscos con palabras sin sentido ("*knock knock*" -> "*pacota pacota*"); las
+# conocidas se arreglan en código (modismos._ACOTACIONES_FIJAS) y las demás solo se avisan.
 PROBLEMAS_LEVES_REINTENTO = frozenset({"numeros", "calco", "imperativo_negativo", "tartamudeo", "genero_oyente",
-                                       "tiempo_verbal"})
+                                       "tiempo_verbal", "parentesis", "narracion_1p"})
 
 # Problemas graves: si persisten tras los reintentos NO se guarda en la caché (se reintentará en otra sesión).
 PROBLEMAS_GRAVES = frozenset({
@@ -1410,6 +1433,11 @@ def evaluar_traduccion(original: str, traducido: str) -> list[str]:
         follaré", "mientras te follar", "Quiero que me follarás").
       - ``calco`` (leve): frase hecha traducida palabra por palabra ("damn good" -> "maldita buena",
         "busting my ass" -> "darme una patada en el culo"); ver ``traductor.modismos``.
+      - ``parentesis``: faltan, sobran o están mal puestos los paréntesis de un pensamiento ("(Is he…?)" ->
+        "¿Está…?"); ``acotacion``: se perdió una acotación ``*…*`` ("*muffled* Help!" -> "¡Socorro!"). Lo que
+        se sabe arreglar ya lo arregló ``acotaciones.recolocar``; ver ``traductor.acotaciones``.
+      - ``narracion_1p``: narración en 3.ª persona contada en 1.ª ("He grabbed her…" -> "Le cogí…"); ver
+        ``genero.narracion_en_primera``.
     Las frases de 1-3 palabras también dan ``longitud_larga`` si la traducción se inventa una frase entera.
     """
     if not tiene_texto_visible(original):
@@ -1512,6 +1540,9 @@ def evaluar_traduccion(original: str, traducido: str) -> list[str]:
         problemas.append("tiempo_verbal")
     if modismos.calcos(vis_o, vis_t):
         problemas.append("calco")
+    problemas += acotaciones.perdidas(vis_o, vis_t)
+    if narracion_en_primera(vis_o, vis_t):
+        problemas.append("narracion_1p")
 
     return problemas
 
@@ -1764,6 +1795,13 @@ _GUIA_REINTENTO = {
     "tartamudeo": ("'I-It', 'I-If' son tartamudeos de 'It'/'If', no la palabra 'yo': repite la primera sílaba en "
                    "español ('E-el coche...', 'S-si...')."),
     "calco": "No traduzcas las frases hechas palabra por palabra: usa la expresión que se dice en España.",
+    "parentesis": ("Conserva los paréntesis del original en el mismo sitio: lo que va entre paréntesis (un "
+                   "pensamiento) sigue entre paréntesis, con sus signos dentro: '(¿Qué hace?)'."),
+    "acotacion": ("Conserva las acotaciones entre asteriscos del original en el mismo sitio y tradúcelas entre "
+                  "asteriscos: '*sighs* Fine.' = '*suspira* Vale.'."),
+    "narracion_1p": ("El original es una narración en tercera persona: quien actúa es él, ella o ellos, no quien "
+                     "habla ('He sat on the bed' = 'Se sentó en la cama', 'She took his hand' = 'Ella le cogió la "
+                     "mano')."),
     "tiempo_verbal": ("Detrás de 'mientras' el verbo va en presente ('as you fuck me' = 'mientras me follas') y "
                       "detrás de 'quiero que', en subjuntivo ('quiero que me folles'); nunca en futuro ni en infinitivo."),
 }

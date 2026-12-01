@@ -2,8 +2,8 @@
 
 "chest" puede ser un COFRE (caja del tesoro) o el PECHO (parte del cuerpo), y "safe" una CAJA FUERTE o
 "a salvo". El modelo tiende a poner siempre "cofre": lo aprendió de datos de entrenamiento con ese fallo
-("groping her chest" -> "tocándole el cofre"). Aquí se decide el sentido con las palabras de la propia
-frase, con reglas sencillas y comprobables:
+("groping her chest" -> "tocándole el cofre"). Pasa lo mismo con "hard" (difícil, duro o fuerte). Aquí se
+decide el sentido con las palabras de la propia frase, con reglas sencillas y comprobables:
 
 - Si está claro, ese sentido entra en el GLOSARIO OBLIGATORIO de la frase ('chest' = 'pecho') y, después,
   ``sentido_equivocado`` comprueba que la traducción lo respeta (si no, se reintenta avisando).
@@ -37,7 +37,7 @@ class Decision:
 
 
 _I = re.IGNORECASE
-_RAPIDO = re.compile(r"\b(?:chest|safe|puss|cock|dick|tit|boob|cum|blow\s?job|hand\s?job|dildo|clit|nipple)", _I)
+_RAPIDO = re.compile(r"\b(?:chest|safe|hard|puss|cock|dick|tit|boob|cum|blow\s?job|hand\s?job|dildo|clit|nipple|com(?:e|es|ing)\b|came\b)", _I)
 
 # --------------------------------------------------------------------------- "chest"
 _POSESIVO = r"(?:my|your|his|her|their|our|its|ur|yer|thy)"
@@ -211,6 +211,84 @@ def _decidir_safe(texto: str) -> Decision | None:
     return None
 
 
+# --------------------------------------------------------------------------- "hard"
+# "hard" es difícil, duro (dureza física o erección) o fuerte (la fuerza con la que se hace algo). Lo normal es
+# que el modelo acierte, pero a veces pone "difícil" donde habla del cuerpo o de la fuerza ("Squeeze it
+# harder" -> "Apriétalo más difícil"). Solo se decide cuando no puede ser "difícil"; ante la duda ("It's getting
+# harder", "Harder..." a secas) no se toca.
+_RE_HARD = re.compile(r"\bhard(?:er|est)?\b", _I)
+_MARCAS = re.compile(r"\\n|\{[^{}]*\}|<[^<>]*>")  # saltos escritos y etiquetas del juego
+_HARD_DIFICIL = re.compile(
+    r"\bhard(?:er|est)?[\s.,…~-]+(?:to|for\s+\w+\s+to)\b|"
+    r"\b(?:make|makes|made|making)\s+(?:this|that|things|it)\b[^.!?]{0,20}\bhard|"  # "making this so hard"
+    r"\b(?:eas(?:y|ier|iest)|difficult\w*|puzzles?|riddles?|tests?|exams?|questions?|levels?|games?|quests?)\b", _I)
+# Delante de "hard": "so", "nice and", "this", "fucking"...
+_INTENSIDAD = (r"(?:(?:so+|too|very|really|this|that|already|still|completely|totally|fully|nice\s+and|big\s+and|"
+               r"rock|fucking|damn|pretty|quite|extra|even|much|more|getting|super|incredibly|a\s+little|a\s+bit|"
+               r"almost|again|as)[\s,-]+)*")
+# Detrás: fin de la frase o algo que no lo convierte en otra cosa ("hard-on", "hard work", "hard on him")
+_FIN_HARD = (r"(?=\s*(?:[.!?,…;:)\"”’'*~♡\[]|-(?!\w)|$)|\s+(?:for\s+(?:me|you|him|her|us)\b|already\b|again\b|"
+             r"now\b|right\b|just\b|thinking\b|looking\b|watching\b|from\b|and\b|baby\b|babe\b|huh\b))")
+_HARD = r"hard(?:er)?"
+_DURO_SEGURO = [
+    (re.compile(rf"\b(?:i['’]?m|i\s+am|i\s+was|you['’]?re|you\s+are|you\s+were|he['’]s|he\s+is|he\s+was|are\s+you|"
+                rf"is\s+he|am\s+i)\s+{_INTENSIDAD}{_HARD}{_FIN_HARD}", _I), "alguien está 'hard'"),
+    (re.compile(rf"\bhow\s+hard\s+(?:you|he)(?:\s+(?:are|is|got|were)|['’](?:re|s)){_FIN_HARD}", _I),
+     "how hard you are"),
+    (re.compile(rf"\b(?:get|gets|got|getting|keep|keeps|keeping|make|makes|made|making)\s+"
+                rf"(?:me|him|(?:your|my|his)\s+(?:cock|dick))\s+{_INTENSIDAD}{_HARD}{_FIN_HARD}", _I),
+     "poner a alguien 'hard'"),
+    (re.compile(r"\brock[\s-]+hard\b|\bhard\s+as\s+(?:a\s+)?(?:fucking\s+)?(?:rock|steel|iron|stone|diamond)\b", _I),
+     "duro como una roca"),
+    (re.compile(rf"(?:^|[.!?…*(]\s*)already\s+(?:this\s+|so\s+)?hard{_FIN_HARD}", _I), "Already hard?"),
+    (re.compile(r"\bthat\s+thing\b[^.!?]{0,30}\b(?:so|this|that)\s+hard\b", _I), "that thing... so hard"),
+]
+# Estas solo valen con pistas de sexo en la frase ("It's so hard..." a secas puede ser difícil)
+_DURO_CON_PISTAS = re.compile(
+    rf"\b(?:it['’]s|it\s+is|is\s+it|get|gets|getting|got|stay\w*|bec[oa]me\w*|have\s+it)\s+{_INTENSIDAD}{_HARD}"
+    rf"(?:{_FIN_HARD}|(?=\s+enough\b))|"
+    # "So hard already?" solo al empezar la oración: detrás de un verbo ("works so hard") es otra cosa
+    rf"(?:^|[.!?…,*(]\s*)(?:(?:so+|this|already|still)\s+)+hard{_FIN_HARD}", _I)
+_PISTAS_HARD = re.compile(
+    r"\b(?:cocks?|dicks?|penis|boners?|erect\w*|puss(?:y|ies)|nipples?|clit|balls|cum\w*|suck\w*|lick\w*|strok\w*|"
+    r"throb\w*|horny|naked|moan\w*|pant|breasts?|tits|boobs|thrust\w*|inside\s+me|fuck\s+me|deeper|faster|"
+    r"m{3,}|a+h{2,}|ngh+|hn+g+h*)\b", _I)
+# La fuerza: no se pide ninguna palabra (puede ser "fuerte" o "duro"), solo se comprueba que no salga "difícil"
+_VERBOS_FUERZA = (r"(?:fuck\w*|hit\w*|punch\w*|kick\w*|slap\w*|spank\w*|pound\w*|thrust\w*|push\w*|pull\w*|drive|"
+                  r"driving|squeez\w*|press\w*|suck\w*|ride|rides|riding|rode|bite|bites|biting|bitten|grab\w*|"
+                  r"ram|rams|rammed|ramming|slam\w*|rub|rubs|rubbed|rubbing|grip\w*|come|comes|came|coming|cum|cums|"
+                  r"cumming)")
+# Entre el verbo y "hard" no puede haber otra oración ("Fuck, this is hard")
+_PALABRA = (r"(?!(?:is|was|are|were|be|been|being|it['’]s|that['’]s|this|make\w*|made|find|found|how)\b)"
+            r"[\w\[\]!'’]+")
+_FUERTE_SEGURO = [
+    # "that fucking hard": ahí "fucking" solo refuerza, no es el verbo
+    (re.compile(rf"\b(?!fucking\s+hard){_VERBOS_FUERZA}(?:(?:\s+{_PALABRA}){{1,3}}[\s,…]+|\s+){_INTENSIDAD}{_HARD}\b(?!-)", _I),
+     "verbo de fuerza"),
+    (re.compile(rf"\b(?:want\w*|like\w*|need\w*|give\s+it\s+to\s+me)\s+(?:(?:it|me)\s+)?[\"“\\]*{_INTENSIDAD}"
+                rf"(?:harder|(?<=it\s)hard)[\"”\\]*{_FIN_HARD}", _I), "want it harder"),
+    (re.compile(r"\bhard(?:er|est)?\b[\s,]+(?:(?:and\s+)?\w+est[\s,]+)?(?:of\s+)?(?:sex|fucking)\b", _I),
+     "hard sex"),
+]
+_FUERTE_CON_PISTAS = re.compile(r"(?:(?:^|[.!?…,*]\s*)(?:(?:even|much)\s+)?|\bgo(?:ing)?\s+(?:even\s+)?)harder"
+                                r"(?=\s*(?:[.!?,…~♡*)]|$))", _I)
+
+
+def _decidir_hard(texto: str) -> Decision | None:
+    limpio = _MARCAS.sub(" ", texto)
+    if not _RE_HARD.search(limpio) or _HARD_DIFICIL.search(limpio):
+        return None
+    for patrones, sentido, termino in ((_DURO_SEGURO, "duro", "duro"), (_FUERTE_SEGURO, "fuerte", "")):
+        for patron, motivo in patrones:
+            if patron.search(limpio):
+                return Decision("hard", sentido, termino, motivo)
+    for patron, sentido, termino in ((_DURO_CON_PISTAS, "duro", "duro"), (_FUERTE_CON_PISTAS, "fuerte", "")):
+        m = patron.search(limpio)
+        if m and _PISTAS_HARD.search(limpio[:m.start()] + " " + limpio[m.end():]):
+            return Decision("hard", sentido, termino, "pistas de sexo en la frase")
+    return None
+
+
 # --------------------------------------------------------------------------- Palabras vulgares (W7)
 # En los juegos para adultos el modelo suaviza, se inventa o cambia el órgano ("Eat that pussy" -> "Llévate esa
 # pija"; "Fuck my pussy" -> "Fóllame con tu polla"): en un juego real fallaba 1 de cada 7 "pussy". Se pide la
@@ -253,7 +331,42 @@ _VULGARES = (
     _Vulgar("clit", re.compile(r"\bclit(?:oris|s)?\b", _I), "clítoris", r"\bcl[ií]toris\b"),
     _Vulgar("nipples", re.compile(r"\bnipples?\b", _I), "pezón", r"\bpez[oó]n\w*"),
 )
+_CORRERSE_ES = next(v.bien for v in _VULGARES if v.clave == "cum")
+# "come" como orgasmo: el modelo pone "venir" ("Te haré venir tan fuerte") o "acabar" (de Latinoamérica), que en
+# España no se dicen (en un juego real, 54 de 60 frases mal). Vale "correrse" o "tener un orgasmo". Solo cuando la frase lo deja claro; "Come here", "I'm coming!" (a la puerta) o "make him come back"
+# son de venir. Seguro: con el cuerpo o "so hard" ("came in my mouth", "make you come so hard"). Con pistas de sexo
+# en la frase: "I'm gonna come!", "I'm coming!", "Come for me", "Don't come yet" al final de la oración.
+_FIN_COME = r"(?=\s*(?:[.!?,…;:)~*\"”]|$|so\b|again\b|too\b|first\b|for\s+me\b|already\b|now\b|baby\b|babe\b))"
+_CUERPO_EN = (r"(?:face|mouth|tits|boobs|breasts|pussy|ass|butt|belly|stomach|back|chest|throat|womb|hands?|feet|"
+              r"tongue|lips|body|cunt|hole)")
+_COME_SEGURO = re.compile(
+    rf"\b(?:make|makes|made|making|let|lets|letting)\s+(?:me|you|him|her|us|them)\s+(?:come|cum){_FIN_COME}|"
+    rf"\b(?:come|comes|came|coming)\s+(?:inside|in)\s+(?:me|her|him){_FIN_COME}|"
+    rf"\b(?:come|comes|came|coming)\s+(?:inside|in|on|all\s+over)\s+(?:my|your|her|his|their)\s+{_CUERPO_EN}\b|"
+    rf"\b(?:come|comes|came|coming)\s+all\s+over\s+(?:me|you|her|him)\b|"
+    rf"\b(?:come|came|coming)\s+so\s+(?:fucking\s+|damn\s+)?(?:hard|much)\b", _I)
+_COME_CON_PISTAS = re.compile(
+    rf"\b(?:gonna|going\s+to|about\s+to|want\s+to|wanna|gotta|have\s+to|need\s+to|can['’]?t\s+help\s+but|"
+    rf"(?:don['’]?t|do\s+not|never)|you\s+can|can\s+i|i['’]m|i\s+am|i['’]m\s+gonna)\s+(?:come|coming){_FIN_COME}|"
+    rf"\b(?:i['’]m|i\s+am|she['’]s|he['’]s|you['’]re)\s+(?:(?:so|about\s+to|gonna)\s+)?coming{_FIN_COME}|"
+    rf"\bcome\s+for\s+me\b|\b(?:i|you|she|he)\s+(?:just\s+)?came{_FIN_COME}", _I)
+_PISTAS_COME = re.compile(
+    r"\b(?:wet|tight|cocks?|dicks?|puss(?:y|ies)|cunts?|cum\w*|moan\w*|throb\w*|inside|horny|naked|ride|riding|"
+    r"thrust\w*|fuck\w*|harder|deeper|faster|orgasm\w*|balls|suck\w*|lick\w*|clit\w*|nipples?|tits|boobs|"
+    r"ah{2,}|a+h+n+|o+h{2,}|m{3,}h*|hn+g+h*|ngh+|ugh+)\b|\*(?:pant|moan|gasp|groan)\w*\*", _I)
+_VULGARES = _VULGARES + (_Vulgar("come", re.compile(_COME_SEGURO.pattern + "|" + _COME_CON_PISTAS.pattern, _I),
+                                 "correrse", _CORRERSE_ES + r"|\borgasm\w*"),)
 _VULGAR_POR_CLAVE = {v.clave: v for v in _VULGARES}
+
+
+def come_de_correrse(texto: str) -> bool:
+    """True si "come/came/coming" es el orgasmo ("make you come so hard", "Ahh, I'm coming!") y no "venir"."""
+    if _COME_SEGURO.search(texto):
+        return True
+    m = _COME_CON_PISTAS.search(texto)
+    if m is None:
+        return False
+    return _PISTAS_COME.search(texto[:m.start()] + " " + texto[m.end():]) is not None
 # Insultos: se traducen con un insulto igual de vulgar (el usuario: "así lo quiso el juego"), no con el órgano.
 # Y3 (c): "What a pussy!" es un insulto ("¡Qué nenaza!") o, en una escena de sexo, admiración ("¡Qué coño!").
 # - Con verbo ("you're a pussy", "don't be a dick", "acting like a dick") o a quien escucha ("you pussy!"):
@@ -385,6 +498,8 @@ def _decidir_vulgares(texto: str) -> list[Decision]:
             continue  # "Call CLIT support!", "Try CUM cola!": sigla o marca en una frase normal, no la palabra
         if v.clave == "dick" and _NOMBRE_DICK.search(texto) and not re.search(r"\bdicks?\b", texto):
             continue  # "Dick Grayson", "Dick's Diner": un nombre (si además sale "dick" en minúscula, cuenta)
+        if v.clave == "come" and (not come_de_correrse(texto) or any(d.palabra == "cum" for d in decisiones)):
+            continue  # "Come here", "I'm coming!" a la puerta; con "cum" en la frase ya se comprueba
         ins = _INSULTOS.get(v.clave)
         sentido = _insulto_o_cuerpo(ins, texto) if ins is not None else None
         if sentido == "insulto":
@@ -408,7 +523,7 @@ def _decidir_vulgares(texto: str) -> list[Decision]:
 def _decidir(texto: str) -> tuple[Decision, ...]:
     if not texto or not _RAPIDO.search(texto):
         return ()
-    sentidos = [d for d in (_decidir_chest(texto), _decidir_safe(texto)) if d is not None]
+    sentidos = [d for d in (_decidir_chest(texto), _decidir_safe(texto), _decidir_hard(texto)) if d is not None]
     return tuple(sentidos + _decidir_vulgares(texto))
 
 
@@ -440,6 +555,9 @@ _SENTIDOS_ES = {
     "caja_fuerte": (re.compile(r"\bcajas?\s+(?:fuertes?|de\s+seguridad|blindadas?|de\s+caudales)\b", _I),
                     re.compile(_COFRE_ES + r"|\bseguridad\b|\bsegur[oa]s?\b|\ba\s+salvo\b", _I)),
 }
+# "hard": cualquier "difícil" sobra (las frases que sí hablan de dificultad no se deciden)
+_DIFICIL = re.compile(r"\bdif[ií]cil(?:es|mente)?\b|\bcomplicad[oa]s?\b", _I)
+_SENTIDOS_HARD = ("duro", "fuerte")
 _TETAS = re.compile(r"\btet(?:as?|itas?)\b", _I)
 _TETAS_EN = re.compile(r"\b(?:tits?|titties|boobs?|boobies|jugs|melons|knockers|rack)\b", _I)
 
@@ -473,6 +591,10 @@ def sentido_equivocado(original: str, traduccion: str) -> list[Decision]:
         if d.sentido in SENTIDOS_VULGARES:
             if not _bien_de(d).search(traduccion):
                 fallos.append(d)  # suavizada, inventada o con otra parte del cuerpo
+            continue
+        if d.sentido in _SENTIDOS_HARD:
+            if _DIFICIL.search(traduccion):
+                fallos.append(d)
             continue
         bien, mal = _SENTIDOS_ES[d.sentido]
         tiene_bien = bien is not None and bool(bien.search(traduccion))
@@ -526,6 +648,10 @@ _EXPLICACION = {
     "frase_hecha": "'{p}' forma parte de una frase hecha: tradúcela por su sentido, sin ningún cofre.",
     "comoda": "'{p}' es una 'cómoda' (el mueble con cajones).",
     "caja_fuerte": "'{p}' es una 'caja fuerte', no un cofre.",
+    # sin nombrar la forma mala: el modelo la copia
+    "duro": "'{p}' habla de algo físico (dureza o excitación): se dice 'duro' ('estás duro', 'la tienes dura') o "
+            "'empalmado'.",
+    "fuerte": "'{p}' es la fuerza o intensidad con la que se hace algo: usa 'fuerte' o 'duro' ('más fuerte').",
 }
 
 
@@ -580,11 +706,85 @@ def _a_caja_fuerte(m: re.Match) -> str:
     return f"{_igual_mayusculas(det, _MASC_A_FEM[det.lower()])} {caja}" if det else caja
 
 
+# "come"/"cum" como orgasmo traducido con "acabar" o "venirse" (af-10 "¡Voy a acabarme!", af-11 "Me estás haciendo
+# venirme"): los reintentos no lo arreglan, así que se cambia por "correrse" en las formas fijas. Solo se llega
+# aquí si el inglés es sin duda el orgasmo (``come_de_correrse`` o "cum") y la traducción no dice "correrse".
+_CLITICO = r"(me|te|se|nos|os)"
+_AUX_CORRER = (r"(?:voy|vas|va|vamos|vais|van|iba|ibas|íbamos|iban|estoy|estás|está|estamos|estáis|están|estaba|"
+               r"estabas|estábamos|estaban|quiero|quieres|quiere|puedo|puedes|puede|empiezo|empiezas|empieza)")
+_VENIR_FINITO = {  # "me vengo" -> "me corro"
+    "vengo": "corro", "vienes": "corres", "viene": "corre", "venimos": "corremos", "venís": "corréis",
+    "vienen": "corren", "vine": "corrí", "viniste": "corriste", "vino": "corrió", "vinimos": "corrimos",
+    "vinieron": "corrieron", "venga": "corra", "vengas": "corras", "vengan": "corran",
+    "acabo": "corro", "acabas": "corres", "acaba": "corre", "acabé": "corrí", "acabaste": "corriste",
+    "acabó": "corrió", "acabe": "corra", "acabes": "corras",
+}
+_RE_INF_ENCLITICO = re.compile(r"\b(?:acabar|venir)" + _CLITICO + r"\b", _I)          # "venirme" -> "correrme"
+_RE_GER_ENCLITICO = re.compile(r"\b(?:acab[aá]ndo|vini[eé]ndo)" + _CLITICO + r"\b", _I)  # "viniéndome"
+_RE_PROCLITICO = re.compile(rf"\b{_CLITICO}\s+((?:{_AUX_CORRER})\s+(?:a\s+)?)?(acabar|venir|acabando|viniendo)\b", _I)
+_RE_PROC_FINITO = re.compile(rf"\b{_CLITICO}\s+(" + "|".join(_VENIR_FINITO) + r")\b", _I)
+# "Te haré venir", "hacerte venir", "Me hizo acabar": el que se corre es el del clítico de "hacer".
+_REFLEXIVO = {"me": "me", "te": "te", "nos": "nos", "os": "os", "la": "se", "lo": "se", "le": "se", "las": "se",
+              "los": "se", "les": "se"}
+_HACER = r"(?:hac\w*|hag\w*|haz\w*|har[eéáa]\w*|hic\w*|hiz\w*)"
+_RE_HACER_PRO = re.compile(rf"\b(me|te|nos|os|la|lo|le|las|los|les)\s+((?:\w+\s+(?:a\s+)?)?{_HACER})\s+"
+                           r"(?:acabar|venir)\b(?!\w)", _I)
+_RE_HACER_EN = re.compile(rf"\b({_HACER}(?:me|te|nos|os|la|lo|le|las|los|les))\s+(?:acabar|venir)\b(?!\w)", _I)
+# Sin pronombre (de Latinoamérica): "¡Voy a acabar!", "Estoy acabando", "¡Acabé!" al final de la oración.
+_FIN_ES = r"(?=\s*(?:[!.?,…~;:)\"”*]|$))"
+_PERSONA_AUX = {"voy": "me", "vas": "te", "va": "se", "vamos": "nos", "vais": "os", "van": "se",
+                "estoy": "me", "estás": "te", "está": "se", "estamos": "nos", "están": "se"}
+_RE_IR_A_ACABAR = re.compile(r"(?<!\bme\s)(?<!\bte\s)(?<!\bse\s)\b(voy|vas|va|vamos|vais|van)\s+a\s+acabar" + _FIN_ES, _I)
+_RE_ESTOY_ACABANDO = re.compile(r"(?<!\bme\s)(?<!\bte\s)(?<!\bse\s)\b(estoy|estás|está|estamos|están)\s+acabando"
+                                + _FIN_ES, _I)
+_RE_TAN_DURO = re.compile(r"\btan\s+dur(?:o|amente)\b", _I)
+
+
+def _a_correrse(original: str, t: str) -> str:
+    """"acabar"/"venirse" -> "correrse" conservando el pronombre y el tiempo."""
+    t = _RE_INF_ENCLITICO.sub(lambda m: _igual_mayusculas(m.group(0), "correr" + m.group(1).lower()), t)
+    t = _RE_GER_ENCLITICO.sub(lambda m: _igual_mayusculas(m.group(0), "corriéndo" + m.group(1).lower()), t)
+    t = _RE_HACER_PRO.sub(lambda m: f"{m.group(1)} {m.group(2)} correr{_REFLEXIVO[m.group(1).lower()]}", t)
+    t = _RE_HACER_EN.sub(lambda m: f"{m.group(1)} correr" + _REFLEXIVO[re.search(
+        r"(?:me|te|nos|os|las|los|les|la|lo|le)$", m.group(1).lower()).group(0)], t)
+    t = _RE_PROCLITICO.sub(lambda m: f"{m.group(1)} {m.group(2) or ''}"
+                           + ("corriendo" if m.group(3).lower().endswith("ndo") else "correr"), t)
+    t = _RE_PROC_FINITO.sub(lambda m: f"{m.group(1)} {_VENIR_FINITO[m.group(2).lower()]}", t)
+    t = _RE_IR_A_ACABAR.sub(lambda m: _igual_mayusculas(m.group(0), f"{_PERSONA_AUX[m.group(1).lower()]} "
+                                                       f"{m.group(1).lower()} a correr"), t)
+    t = _RE_ESTOY_ACABANDO.sub(lambda m: _igual_mayusculas(m.group(0), f"{_PERSONA_AUX[m.group(1).lower()]} "
+                                                           f"{m.group(1).lower()} corriendo"), t)
+    t = re.sub(r"\b(?:vente|ac[aá]bate)\b", lambda m: _igual_mayusculas(m.group(0), "córrete"), t, flags=_I)
+    t = re.sub(r"\b(acabo|acabé)" + _FIN_ES, lambda m: _igual_mayusculas(
+        m.group(0), "me corro" if m.group(1).lower() == "acabo" else "me corrí"), t, flags=_I)
+    if re.search(r"\bso\s+(?:fucking\s+|damn\s+)?hard\b", original, _I):
+        t = _RE_TAN_DURO.sub(lambda m: _igual_mayusculas(m.group(0), "tan fuerte"), t)  # calco de "so hard"
+    return t
+
+
+_RE_TAN_DIFICIL = re.compile(r"\b(más|tan|muy|así\s+de|demasiado|lo)\s+dif[ií]cil(?:es)?\b", _I)
+_RE_DIFICIL_SUELTO = re.compile(r"\bdif[ií]cil(es)?\b", _I)
+_FEMENINO_DURO = re.compile(r"\bpollas?\b|\bvergas?\b|\bla\s+(?:tienes?|tengo|has\s+puesto)\b", _I)
+
+
+def _sin_dificil(sentido: str, t: str) -> str:
+    """"más difícil" -> "más fuerte"; con la dureza física, "tan difícil" -> "tan duro" ("dura", "duros")."""
+    if sentido == "fuerte":  # "fuerte" no cambia con el género; un "difícil" suelto se deja
+        return _RE_TAN_DIFICIL.sub(lambda m: f"{m.group(1)} fuerte", t)
+    raiz = "dur" + ("a" if _FEMENINO_DURO.search(t) else "o")
+    return _RE_DIFICIL_SUELTO.sub(lambda m: _igual_mayusculas(m.group(0), raiz + ("s" if m.group(1) else "")), t)
+
+
 def forzar_sentido(original: str, traduccion: str) -> str:
     """Último recurso tras los reintentos: cambia la palabra del otro sentido cuando es seguro hacerlo
-    (cofre <-> pecho; "un cofre fuerte" -> "una caja fuerte"). Lo demás se deja como está."""
+    (cofre <-> pecho; "un cofre fuerte" -> "una caja fuerte"; "acabar"/"venirse" -> "correrse" si el inglés es
+    el orgasmo; "difícil" -> "duro"/"fuerte" si "hard" es físico). Lo demás se deja como está."""
     resultado = traduccion
     for d in sentido_equivocado(original, traduccion):
+        if d.palabra in ("come", "cum") and d.sentido == "vulgar":
+            resultado = _a_correrse(original, resultado)
+        if d.sentido in _SENTIDOS_HARD:
+            resultado = _sin_dificil(d.sentido, resultado)
         if d.sentido == "caja_fuerte":
             resultado = _RE_COFRE_FUERTE.sub(_a_caja_fuerte, resultado)
         for patron, nueva in _SUSTITUCIONES.get(d.sentido, ()):

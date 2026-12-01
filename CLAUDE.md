@@ -60,12 +60,18 @@ traductor/
   prompts.py            INSTRUCCION y PLANTILLA: las MISMAS en entrenamiento y en inferencia
   texto.py              limpieza de respuestas, etiquetas y códigos del juego, evaluar_traduccion() y gravedad()
   personajes.py         FichaPersonajes, InfoLinea (lo que el motor sabe de la línea), resolver_linea, concordancia
-  genero.py             corrección determinista de género en 1.ª, 2.ª y 3.ª persona (funciones puras)
-  ambiguas.py           palabras con dos sentidos (chest → pecho/cofre), vulgarismos y órganos inventados
+  genero.py             corrección determinista de género en 1.ª, 2.ª y 3.ª persona (funciones puras) y aviso de
+                        narración en 3.ª persona traducida en 1.ª (narracion_en_primera)
+  ambiguas.py           palabras con dos sentidos (chest → pecho/cofre, hard → duro/fuerte y no "difícil"),
+                        vulgarismos ("come" como orgasmo → correrse)
+                        y órganos inventados
   espana.py             vocabulario de Latinoamérica → España (enojado, lindo, apúrate, extrañar, coger sexual)
   gramatica.py          determinante + sustantivo femenino (se corrige), "No finge" y tartamudeo "I-It" (se reintenta)
   modismos.py           frases hechas y palabrotas: pista en el glosario, detección del calco ("maldita buena") y
-                        arreglo seguro de "You're welcome" y "Later." (arreglar)
+                        arreglo seguro de "You're welcome" y "Later." (arreglar); quita la explicación de una pista
+                        que el modelo copió en la frase (quitar_pista_copiada)
+  acotaciones.py        pensamientos "(…)" y acotaciones "*…*": recolocar() los vuelve a poner en código (también trozo
+                        a trozo tras los saltos de Ren'Py) y perdidas() avisa de lo que queda ("parentesis", "acotacion")
   cifras.py             líneas de estadísticas ("★Q Exp + 550  ★Oil + 660"): solo se traducen las etiquetas,
                         una a una; las cifras se copian (lo usan _traducir_unidad y el diccionario del proxy)
   analizador.py         Paso 0: deduce protagonista y personajes con su género, con evidencia
@@ -87,8 +93,8 @@ tests/                  unittest; tests/datos/ con archivos de prueba inventados
 4. Llama a Ollama.
 5. `limpiar_respuesta` deja solo la traducción (y `postprocesar_traduccion` aplica `espana.py`).
 6. `evaluar_traduccion` revisa el resultado; si hay problemas graves, o leves de `PROBLEMAS_LEVES_REINTENTO`
-   (cifras, calcos, "No finge", tartamudeo, género del oyente por turnos), reintenta con una nota. "ustedes" solo
-   se avisa.
+   (cifras, calcos, "No finge", tartamudeo, género del oyente por turnos, paréntesis, narración en 1.ª), reintenta
+   con una nota. "ustedes" y las acotaciones `*…*` perdidas solo se avisan.
 7. `aplicar_concordancia` corrige el género.
 8. Guarda en la caché.
 9. El motor reinyecta la frase respetando los códigos del juego.

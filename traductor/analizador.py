@@ -33,6 +33,7 @@ from pathlib import Path
 
 from . import config
 from .genero import DESCONOCIDO, HOMBRE, MUJER, normalizar_genero
+from .texto import es_palabra_comun
 from .personajes import (ARCHIVO_PERSONAJES, MARCADORES_PROTAGONISTA, FichaPersonajes, InfoLinea,
                          Personaje, limpiar_nombre)
 
@@ -115,7 +116,10 @@ please thanks thank sorry well wait look come let go stop help damn fuck shit wo
 uh um ugh mom dad mommy daddy sis bro honey baby babe darling sweetie dear doctor nurse officer
 captain boss master mistress father mother brother sister uncle aunt grandma grandpa level hp mp
 item items skill skills gold coins day night morning evening chapter quest you he she they we it
-this that there here my your his her our their its yes""".split())
+this that there here my your his her our their its yes
+maybe now though although still yup yep nope sure anyway anyways besides however actually honestly seriously
+really alright whatever otherwise meanwhile finally suddenly perhaps also yet even just right good great cool
+nice awesome geez gosh jeez dammit ahh umm uhh mmm hmm oops then later sometimes""".split())
 
 _PRON_M = {"he": 1.0, "himself": 1.0, "his": 0.8, "him": 0.5, "he's": 1.0, "he'd": 1.0, "he'll": 1.0}
 _PRON_F = {"she": 1.0, "herself": 1.0, "hers": 0.8, "her": 0.5, "she's": 1.0, "she'd": 1.0, "she'll": 1.0}
@@ -465,6 +469,22 @@ _PALABRAS_RENPY = {"show", "scene", "play", "jump", "call", "define", "default",
                    "pause", "window", "nvl", "hide", "transform", "screen", "style", "translate", "old",
                    "new", "text", "add", "action", "textbutton", "imagebutton", "renpy", "extend", "at"}
 _VARIABLES_PROTA = {"mc", "pc", "player", "hero", "me", "you", "protagonist", "main", "p", "y"}
+# Variables cortas que también son la inicial de cualquier nombre: "p" puede ser "player" o "Pablo".
+_VARIABLES_PROTA_DUDOSAS = {"p", "y", "me", "main"}
+_NOMBRES_DE_PROTA = {"you", "me", "player", "protagonist", "mc", "main character", "hero", "heroine"}
+
+
+def _variable_de_prota(var: str, nombre: str) -> bool:
+    """True si la variable de Ren'Py es la del protagonista. ``define p = Character("Pablo")`` no lo es: "p" es
+    la inicial de Pablo (en un juego real así salía de protagonista un personaje con 476 líneas, frente a las
+    7547 de la protagonista)."""
+    if var not in _VARIABLES_PROTA:
+        return False
+    nombre = (nombre or "").strip()
+    if var not in _VARIABLES_PROTA_DUDOSAS or not nombre or (nombre.startswith("[") and nombre.endswith("]")):
+        return True
+    limpio = limpiar_nombre(nombre).casefold()
+    return limpio in _NOMBRES_DE_PROTA or not limpio.startswith(var)
 
 
 def _escanear_renpy(datos: _DatosJuego) -> None:
@@ -702,7 +722,7 @@ def _construir_candidatos(datos: _DatosJuego, reg: _Registro) -> _Candidato | No
 
     # 3. Ren'Py: variables de Character()
     for var, nombre in datos.renpy.items():
-        if var in _VARIABLES_PROTA or (nombre.startswith("[") and nombre.endswith("]")):
+        if _variable_de_prota(var, nombre) or (nombre.startswith("[") and nombre.endswith("]")):
             c = prota or _prota(nombre if nombre else (marcador or "Protagonista"), "renpy")
         elif nombre:
             c = reg.obtener(nombre, "renpy")
@@ -780,6 +800,18 @@ def _candidatos_sin_lexico(datos: _DatosJuego, reg: _Registro, prota: _Candidato
                 if veces >= minimo and n.casefold() not in conocidas and n.casefold() not in reg.por_clave]
     if not posibles:
         return []
+    # "Maybe, ...", "Now, ...", "Though, ...", "Still, ..." al principio de la frase: palabras que el juego
+    # escribe en minúscula muchas veces más no son nombres; "Ahhh, ..." o "Ummm, ..." tampoco (sonidos).
+    candidatas = {n.casefold() for n in posibles}
+    minusculas: Counter = Counter()
+    for ln in datos.lineas:
+        for w in re.findall(r"(?<![\w'])[a-z][a-z']*", _visible(ln.texto)):
+            if w in candidatas:
+                minusculas[w] += 1
+    posibles = [n for n in posibles if minusculas[n.casefold()] < max(3, 0.2 * cuenta[n])
+                and not re.search(r"(.)\1\1", n.casefold()) and not es_palabra_comun(n)]
+    if not posibles:
+        return []
     alternativas = "|".join(re.escape(n) for n in sorted(posibles, key=len, reverse=True))
     patron = re.compile(rf"(?P<the>\b[Tt]he\s+)?(?P<ant>\b(?!(?:{_ANTES_DE_NOMBRE})\b)[A-Z][a-z]+\s+)?"
                         rf"\b(?P<n>{alternativas})\b(?P<sig>\s+[A-Z][a-z])?")
@@ -850,6 +882,23 @@ def _resolver_hablante(ln: LineaCorpus, reg: _Registro, prota: _Candidato | None
     return None
 
 
+def _votar_vocativos(prota: _Candidato, texto: str) -> None:
+    """", sir." / "Thanks, miss!" dicho por otro personaje: pista débil del género del protagonista."""
+    for mv in _PATRON_VOC_TRATO.finditer(texto):
+        v = mv.group("v").lower()
+        prota.votar(MUJER if v in _VOCATIVOS_F else HOMBRE, 0.3, f"le llaman '{v}'")
+
+
+def _vocativos_del_nuevo(datos: _DatosJuego, reg: _Registro, prota: _Candidato) -> None:
+    """Tras cambiar de protagonista, cuenta cómo le llaman los demás (la primera pasada no sabía quién era)."""
+    if not any(ln.hablante or ln.codigo for ln in datos.lineas):
+        return
+    for ln in datos.lineas:
+        hablante = _resolver_hablante(ln, reg, prota)
+        if hablante is not None and hablante is not prota:
+            _votar_vocativos(prota, _visible(ln.texto))
+
+
 def _recoger_evidencia(datos: _DatosJuego, reg: _Registro, prota: _Candidato | None) -> None:
     candidatos = reg.todos()
     patron, formas = _patron_nombres(candidatos)
@@ -869,9 +918,7 @@ def _recoger_evidencia(datos: _DatosJuego, reg: _Registro, prota: _Candidato | N
                 hablante.votar(MUJER if s in _SUST_F else HOMBRE, 2.0, f"se describe como '{s}'")
         # Cómo llaman al protagonista quienes hablan con él (solo si se sabe que habla otro)
         if prota is not None and hablante is not None and hablante is not prota and hay_hablantes:
-            for mv in _PATRON_VOC_TRATO.finditer(texto):
-                v = mv.group("v").lower()
-                prota.votar(MUJER if v in _VOCATIVOS_F else HOMBRE, 0.3, f"le llaman '{v}'")
+            _votar_vocativos(prota, texto)
         if patron is None:
             continue
         for m in patron.finditer(texto):
@@ -1185,8 +1232,20 @@ def analizar_juego(ruta_juego: str | Path, motor: str | None = None, *, usar_ia:
             prota = nuevo
             prota.protagonista = True
             prota.evidencia["protagonista: el más llamado por su nombre"] += 1
+            _vocativos_del_nuevo(datos, reg, prota)
             datos.avisos.append(f"Protagonista deducido ({prota.nombre}) por ser el personaje al que más se "
                                 "llama por su nombre: confírmalo.")
+    if prota is None and not segunda_persona and any(ln.hablante or ln.codigo for ln in datos.lineas):
+        # Novela visual sin otra pista: el protagonista suele ser quien más habla, si destaca de verdad
+        por_lineas = sorted(candidatos, key=lambda c: -c.lineas)
+        if por_lineas and por_lineas[0].lineas >= 100 and (
+                len(por_lineas) == 1 or por_lineas[0].lineas >= 2 * por_lineas[1].lineas):
+            prota = por_lineas[0]
+            prota.protagonista = True
+            prota.evidencia["protagonista: quien más habla"] += 1
+            _vocativos_del_nuevo(datos, reg, prota)
+            datos.avisos.append(f"Protagonista deducido ({prota.nombre}) por ser quien más habla "
+                                f"({prota.lineas} líneas): confírmalo.")
     if prota is None:
         datos.avisos.append("No se pudo determinar el protagonista: indícalo en el editor de personajes "
                             "o con configurar_perfil_juego.py --protagonista NOMBRE --genero hombre|mujer.")

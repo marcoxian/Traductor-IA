@@ -27,6 +27,7 @@ from pathlib import Path
 
 from ..ollama import OllamaTranslator
 from ..personajes import InfoLinea, oyentes_por_turnos
+from .. import acotaciones
 from ..texto import quitar_corchetes_de_mas, reinsertar_saltos, tiene_texto_visible
 from .rpgmaker import traductor_acepta_info
 
@@ -284,6 +285,9 @@ class InyectorRenPy:
                     continue
                 if len(segs) > 1:
                     trad = reinsertar_saltos(trad, segs)
+                    # Con los saltos ya puestos, cada trozo se compara con el suyo: "Yes.\n(Was it?)" ->
+                    # "Sí.\n¿Lo era?" pasa a "Sí.\n(¿Lo era?)"
+                    trad = acotaciones.recolocar(desescapar(p.original), trad)
                 trad = quitar_corchetes_de_mas(p.original, trad)
                 trad = ajustar_porcentajes(p.original, trad)
                 lineas[p.linea] = f"{p.pre}{escapar(trad)}{p.resto}{_fin_de_linea(lineas[p.linea])}"

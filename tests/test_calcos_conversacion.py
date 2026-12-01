@@ -136,6 +136,73 @@ class ArreglosSeguros(unittest.TestCase):
         self.assertEqual(modismos.calcos("I can tell you that it works.", "Puedo decirte que funciona."), [])
 
 
+class ArreglosEnMitad(unittest.TestCase):
+    """Calcos que no se arreglaban por estar tras una coma, tras una acotación o con una variable de Ren'Py."""
+
+    def test_tras_coma_o_acotacion(self):
+        casos = [
+            ("Sure. Anyway, you're welcome.", "Claro. En todo caso, eres bienvenida.",
+             "Claro. En todo caso, de nada."),
+            ("*giggle* You're welcome, Ana.", "*risita* Eres bienvenida, Ana.", "*risita* De nada, Ana."),
+            ("*chuckle* Good point.", "*risita* Buen punto.", "*risita* Bien visto."),
+            ("Later, [hero!t].", "Después, [hero!t].", "Hasta luego, [hero!t]."),
+        ]
+        for en, mal, bien in casos:
+            with self.subTest(en=en):
+                self.assertEqual(modismos.arreglar(en, mal), bien)
+
+    def test_no_se_toca(self):
+        # "welcome to" no es "de nada"
+        self.assertEqual(modismos.arreglar("If you want to come, you're welcome to.", "Si quieres venir, eres bienvenida."),
+                         "Si quieres venir, eres bienvenida.")
+        # "what else I can tell you": aquí sí es "decirte", no es calco de "I can tell"
+        self.assertNotIn("calco", evaluar_traduccion("That's all I can tell you, Ana.",
+                                                     "Es todo lo que puedo decirte, Ana."))
+        self.assertIn("calco", evaluar_traduccion("I can tell you're tired.", "Puedo decirte que estás cansada."))
+
+
+class PistaCopiada(unittest.TestCase):
+    def test_quita_la_explicacion(self):
+        en = "Sure thing. And you're welcome."
+        self.assertEqual(modismos.arreglar(en, "Claro. Y de nada, no hay de qué (respuesta a 'gracias'; no es "
+                                               "'bienvenido')."), "Claro. Y de nada.")
+        # Solo el paréntesis
+        self.assertEqual(modismos.arreglar(en, "Claro. Y de nada (respuesta a 'gracias'; no es 'bienvenido')."),
+                         "Claro. Y de nada.")
+        # Al principio, con mayúscula
+        self.assertEqual(modismos.arreglar("You're welcome.", "De nada, no hay de qué (respuesta a 'gracias'; no es "
+                                                              "'bienvenido')."), "De nada.")
+
+    def test_no_toca(self):
+        self.assertEqual(modismos.arreglar("You're welcome (really).", "De nada (en serio)."), "De nada (en serio).")
+
+
+class FuckDeSexo(unittest.TestCase):
+    def test_sexo_literal_no_es_calco(self):
+        casos = [
+            ("FUCK MEEE!", "¡FÓLLAMEEE!"),
+            ("Sorry, I don't feel like fucking tonight.", "Lo siento, esta noche no me apetece follar."),
+            ("Funny how two drunk people always end up fucking.", "Qué curioso que dos borrachos siempre acaben follando."),
+            ("When we're fucking, be honest.", "Cuando estemos follando, sé sincera."),
+            ("They're no longer fucking, they're making love.", "Ya no follan, hacen el amor."),
+            ("She's not as good of a fuck as she claims.", "No folla tan bien como dice."),
+            ("He swears he's not fucking those women.", "Jura que no se folla a esas mujeres."),
+            ("She needs to be properly fucked.", "Necesita que se la follen bien."),
+            ("All we did was drink and fuck.", "Solo bebimos y follamos."),
+            ("I'd fuck that ass all night.", "Me follaría ese culo toda la noche."),
+        ]
+        for en, es in casos:
+            with self.subTest(en=en):
+                self.assertNotIn("calco", evaluar_traduccion(en, es))
+
+    def test_palabrota_sigue_avisando(self):
+        for en, es in (("I was fucking right!", "¡Estaba follando razón!"),
+                       ("Fuck this, we're leaving.", "Folla esto, nos vamos."),
+                       ("Fuck it.", "Fóllalo.")):
+            with self.subTest(en=en):
+                self.assertIn("calco", evaluar_traduccion(en, es))
+
+
 class EspanaDeEspana(unittest.TestCase):
     def test_viejo_a_tio(self):
         casos = [

@@ -18,8 +18,9 @@ No envía nada a internet: los textos del juego, la traducción y el modelo se q
   después la concordancia de forma determinista.
 - **Puerta de calidad.** Rechaza y reintenta las traducciones vacías, en inglés, recortadas, con bucles, con
   etiquetas rotas, con líneas de más o con nombres perdidos. Nada malo entra en la caché.
-- **Palabras con dos sentidos.** Decide por el contexto de la frase si *chest* es «cofre» o «pecho», o si *safe* es
-  «caja fuerte». Se lo indica al modelo y comprueba el resultado.
+- **Palabras con dos sentidos.** Decide por el contexto de la frase si *chest* es «cofre» o «pecho», si *safe* es
+  «caja fuerte» o si *hard* habla de dureza o de fuerza (y no de dificultad). Se lo indica al modelo y comprueba el
+  resultado.
 - **Vocabulario para juegos adultos.** Es opcional y editable (`glosarios/glosario_adulto.json`): mantiene el
   registro del original sin suavizarlo ni cambiar una palabra por otra. Los insultos se traducen con un insulto.
 - **Modelo automático.** Elige el modelo según tenga o no ficha de personajes el juego. Puedes fijar otro para
@@ -121,7 +122,7 @@ python 1_traducir_juego.py --ruta "D:\Juegos\MiJuego" --solo-genero     # juego 
 
 | Paso | Programa | Qué hace |
 |---|---|---|
-| 0 | `0_analizar_juego.py` | Crea `personajes.json`: protagonista, personajes, género con evidencia (pronombres, tratamientos…), alias y códigos de hablante. Si falta la ficha, el Paso 1 lo ejecuta solo. |
+| 0 | `0_analizar_juego.py` | Crea `personajes.json`: protagonista, personajes, género con evidencia (pronombres, tratamientos…), alias y códigos de hablante. En Ren'Py, una variable corta que es la inicial del nombre (`p` = «Pablo») no se toma por el protagonista; sin otra pista, lo es quien más habla. Las palabras que empiezan frase con coma («Maybe, …», «Now, …», «Ahhh, …») no salen como personajes. Si falta la ficha, el Paso 1 lo ejecuta solo. |
 | 1 | `1_traducir_juego.py` | Traduce con Ollama (`--modo seguro/turbo`, `--modelo X` o `auto`, `--solo-genero`, `--archivo`, `--motor`). |
 | 2 | `2_generar_revision.py` | Hoja CSV con el original, la traducción y los problemas, para revisar en una hoja de cálculo. |
 | 3 | `3_reparar_etiquetas_ia.py` | Repara con la IA las etiquetas de formato rotas de esa hoja. |
@@ -179,8 +180,9 @@ Maker) y `glosario_adulto.json`.
   ver…» y «Buen día» como saludo → «Buenos días». «Ustedes» con confianza solo se avisa, porque arreglarlo pide
   conjugar los verbos y en España también es de respeto.
 - **Palabras con dos sentidos** (`traductor/ambiguas.py`). Pistas como «her chest», «stab you in the chest»,
-  «treasure chest», «open the chest» o «get it off your chest» (frase hecha). Solo decide cuando el contexto es
-  claro, y solo cambia la caché de esas frases.
+  «treasure chest», «open the chest» o «get it off your chest» (frase hecha). Con *hard*, «you're so hard» es
+  «duro» y «I want it harder» es «más fuerte»: si sale «difícil», se reintenta; «hard to explain» o «a hard
+  question» no se tocan. Solo decide cuando el contexto es claro, y solo cambia la caché de esas frases.
 - **Vocabulario adulto** (`glosarios/glosario_adulto.json`). Cada palabra lleva la traducción que prefieras; un
   valor vacío la desactiva. No se aplica en insultos ni en otros sentidos (el gallo, nombres propios, frases
   hechas). «You're a pussy» o «don't be a dick» son siempre insultos; la exclamación («What a pussy!») la decide
@@ -202,8 +204,11 @@ Maker) y `glosario_adulto.json`.
   fuck yourself», «not at all», «every last drop»… Las que el modelo falla casi siempre van como pista en el
   glosario de la frase; en todas, si sale la versión palabra por palabra («maldita buena», «carrera de mierda»,
   «En absoluto no»), se reintenta diciendo lo que significan. Dos se arreglan además en código, solo donde es
-  seguro: «You're welcome» → «De nada» (no «Eres bienvenida») y «Later.» como despedida → «Hasta luego» o «Luego»
-  (no «Después»).
+  seguro: «You're welcome» → «De nada» (no «Eres bienvenida», también tras una coma o una acotación: «En ese caso,
+  de nada.») y «Later.» como despedida → «Hasta luego» o «Luego» (no «Después»), también con una variable de
+  Ren'Py detrás («Later, [mc!t].»). «Every. Last. Drop.», partida con puntos, → «Hasta. La. Última. Gota.» (no
+  «Cada soltar de semen»). Si el modelo copia en la frase la explicación de una pista («de nada, no hay de qué
+  (respuesta a 'gracias'; no es 'bienvenido')»), se deja solo la primera opción («de nada»).
 - **Calcos de conversación** (`traductor/modismos.py`). Se arreglan en código, solo si el inglés dice la frase
   hecha: «Lo aprecio» → «Lo agradezco», «Te escucho» (*I hear you*) → «Te entiendo», «Te veré luego» → «Nos vemos
   luego», «Nunca sabes» → «Nunca se sabe», «Haces un buen punto» → «Tienes razón», «Mi placer» → «Un placer»,
@@ -213,7 +218,9 @@ Maker) y `glosario_adulto.json`.
   «¡Trato hecho!», «Uh-huh.» → «Ajá.» (no «Mm-mm.»).
   Acotaciones de sonido entre asteriscos: «*gasps*» → «*ahoga un grito*» (no «*asfixia*»), «*gulp*» → «*traga
   saliva*», «*yawns*» → «*bosteza*», «*whimper*» → «*gimotea*», «*moans*» → «*gime*»; solo si la traducción es una
-  de las malas conocidas.
+  de las malas conocidas. Las de un solo sentido se escriben siempre igual («*groan*» → «*gruñe*», «*loud moan*»
+  → «*gime fuerte*», «*slurp*» → «*sorbe*», «*scream*» → «*grita*», «*hic*» → «*hip*»…), pero solo si la del
+  modelo está en el mismo sitio (principio, medio o final) que la del inglés.
 - **Palabrotas que no son sexo.** Si el inglés maldice sin hablar de sexo («I was fucking right», «the fucking
   car», «Fucking do it!») y la traducción dice «follar» o «follón», se reintenta. Ante la duda (la frase habla de
   sexo o «fuck» lleva objeto: «fuck me», «we fucked») no se avisa. También se vigilan «fuck up» («cagarla»),
@@ -242,6 +249,30 @@ Maker) y `glosario_adulto.json`.
 - **Gemidos y onomatopeyas.** «Mngh, ungh~», «\*Slurrrp\*~ Mmmf» o «\*toot\*~ \*toot\*~» pueden quedarse igual:
   ya no cuentan como «sin traducir» (el reintento hacía que el modelo se inventara palabras). Las palabras
   inglesas alargadas («Whaaaat?!», «Helloooo~») sí se traducen.
+- **Pensamientos entre paréntesis y acotaciones** (`traductor/acotaciones.py`). El modelo perdía los paréntesis de
+  los pensamientos («(Is he looking at me?)» → «¿Me está mirando?») o los descolocaba («¿(Fallo?)», «(No
+  mires).»), y perdía las acotaciones («*pant* Oh, Bruno.» → «Oh, Bruno.», «*gulp*» → «(glupe)»). Se arreglan en
+  código cuando se sabe dónde van: los signos se meten dentro del paréntesis, una frase que en inglés va entera
+  entre paréntesis o asteriscos se vuelve a envolver, y las acotaciones conocidas del principio y del final se
+  vuelven a poner aunque sean varias («*jadea* Oh, Bruno.», «¡Qué calentito!*gemido» → «¡Qué calentito!
+  *gime*», «*respiro*» por «*pant* *pant*» → «*jadea* *jadea*», «< *risita* >» → «*risita*»). No se toca si el
+  modelo usó asteriscos para resaltar una palabra («No me pongo *gruñona*.»), ni si partió la frase por otro
+  sitio («¡Qué\ncoche más bonito!»: envolverla daría «¡Qué\n(coche…»). En Ren'Py se hace frase a frase después
+  de recolocar los saltos `\n`, que ahora se
+  ponen justo antes del paréntesis o la acotación y nunca dentro de ella. Si los paréntesis siguen mal, se
+  reintenta (aviso `parentesis`). Una acotación rara o a mitad de frase que se pierde solo da el aviso
+  `acotacion`: al reintentarla, el modelo se inventaba palabras («*pacota pacota*»).
+- **Narración en 3.ª persona contada en 1.ª.** «He sat by the door» → «Me senté junto a la puerta»: si el inglés
+  no dice nada de «yo» ni de «tú» y una oración empieza por *He/She/They*, un «me», «mi» o «yo», o un verbo en
+  1.ª persona («Le cogí el culo y sonreí»), en la traducción da el aviso `narracion_1p` y se reintenta. «mío» y
+  «mía» solo cuentan con tilde: «Mio» es un nombre.
+- **«Come» como orgasmo.** «I'm going to come!», «You're making me come», «He came inside me»: se pide «correrse»
+  en el glosario de la frase y, si sale «venir» o «acabar» (de Latinoamérica), se reintenta. Vale también
+  «tener un orgasmo». «Come here», «I'm coming!» (a la puerta) o «make him come back» no se tocan. Si tras los
+  reintentos sigue mal, el código lo cambia por «correrse» en las formas fijas («¡Voy a acabarme!» → «¡Voy a
+  correrme!», «se vino» → «se corrió»).
+- **«Damn good» como «de mierda».** «She's a damn good mechanic» → «mecánica de mierda» dice lo contrario:
+  se reintenta y, si no, queda «de puta madre» (salvo que el inglés también diga algo malo).
 - **Notas pegadas.** Si el original es de una línea y el modelo añade debajo una nota en inglés («…\n\nThe
   speaker is a boy.», «### Context»), se quita.
 - **Tratamientos del glosario.** Si el glosario dice «Mrs. Baker» = «señora Panadera», las variantes del modelo

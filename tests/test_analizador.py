@@ -234,6 +234,52 @@ class TestOtrosMotores(_ConCarpeta):
         self.assertIsNone(inf.ficha.protagonista())
         self.assertTrue(any("2.ª persona" in a for a in inf.avisos))
 
+    def test_variable_p_inicial_de_otro_nombre(self):
+        """"define p = Character("Pablo")": "p" es la inicial de Pablo, no "player". La protagonista es la
+        que más habla y a quien más se llama; "Maybe, …", "Now, …" o "Ahhh, …" no son personajes."""
+        juego = self.tmp / "VN3" / "game"
+        juego.mkdir(parents=True)
+        lineas = ['define p = Character("Pablo")', 'define r = Character("Rosa")', 'define t = Character("Teo")',
+                  "label start:"]
+        for i in range(12):
+            lineas += [f'    p "Good morning, sir. Room {i} is ready."',
+                       f'    r "Sure. Maybe, I will nap {i} minutes. Now, where is my hat?"',
+                       f'    t "Rosa, you look tired {i}. Ahhh, she never sleeps."',
+                       f'    r "I know. Still, I have to finish {i} pages. Maybe later, now I am busy."',
+                       f'    r "Maybe you are right. Now I need coffee {i}."',
+                       f'    p "It is still early, maybe we can go now, room {i}."',
+                       f'    "Rosa smiled. Maybe she was happy. Now she was alone. Still, she waited."']
+        (juego / "script.rpy").write_text("\n".join(lineas) + "\n", encoding="utf-8")
+        inf = analizador.analizar_juego(self.tmp / "VN3", motor="RenPy")
+        prota = inf.ficha.protagonista()
+        self.assertIsNotNone(prota)
+        self.assertEqual(prota.nombre, "Rosa")
+        self.assertEqual(prota.genero, MUJER)
+        self.assertNotEqual(inf.ficha.buscar("Pablo").rol, "protagonista")
+        for palabra in ("Maybe", "Now", "Still", "Ahhh"):
+            self.assertIsNone(inf.ficha.buscar(palabra), palabra)
+
+    def test_protagonista_quien_mas_habla(self):
+        juego = self.tmp / "VN4" / "game"
+        juego.mkdir(parents=True)
+        lineas = ['define r = Character("Rosa")', 'define t = Character("Teo")', "label start:"]
+        for i in range(60):
+            lineas += [f'    r "I have to finish page {i} today."', f'    r "The coffee is cold again, {i} cups."',
+                       f'    t "The weather is nice, {i} degrees."']
+        (juego / "script.rpy").write_text("\n".join(lineas) + "\n", encoding="utf-8")
+        inf = analizador.analizar_juego(self.tmp / "VN4", motor="RenPy")
+        self.assertEqual(inf.ficha.protagonista().nombre, "Rosa")
+        self.assertTrue(any("quien más habla" in a for a in inf.avisos))
+
+    def test_variable_dudosa_sin_nombre_si_es_prota(self):
+        self.assertTrue(analizador._variable_de_prota("p", ""))
+        self.assertTrue(analizador._variable_de_prota("p", "[player_name]"))
+        self.assertTrue(analizador._variable_de_prota("me", "Me"))
+        self.assertTrue(analizador._variable_de_prota("y", "Lara"))
+        self.assertFalse(analizador._variable_de_prota("p", "Pablo"))
+        self.assertTrue(analizador._variable_de_prota("mc", "Mateo"))
+        self.assertFalse(analizador._variable_de_prota("r", "Rosa"))
+
 
 class TestInferencia(unittest.TestCase):
     def test_decidir_genero(self):
