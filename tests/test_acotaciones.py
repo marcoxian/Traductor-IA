@@ -229,6 +229,11 @@ class TestComeCorrerse(unittest.TestCase):
             ("He came inside me.", "Se vino dentro de mí.", "Se corrió dentro de mí."),
             ("Ahh, I just came!", "¡Ahh, acabé!", "¡Ahh, me corrí!"),
             ("Come for me, baby. Mmm.", "Vente para mí, nena.", "Córrete para mí, nena."),
+            # "acabar" conjugado sin pronombre, con el lugar detrás (af-24)
+            ("Oh god, he came inside me!", "¡Dios, acabó dentro de mí!", "¡Dios, se corrió dentro de mí!"),
+            ("I want you to come inside me.", "Quiero que acabes dentro de mí.",
+             "Quiero que te corras dentro de mí."),
+            ("He came inside me.", "Acabó dentro de mí.", "Se corrió dentro de mí."),
         ]
         for en, es, esperado in casos:
             with self.subTest(es=es):

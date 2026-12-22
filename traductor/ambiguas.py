@@ -765,6 +765,17 @@ _PERSONA_AUX = {"voy": "me", "vas": "te", "va": "se", "vamos": "nos", "vais": "o
 _RE_IR_A_ACABAR = re.compile(r"(?<!\bme\s)(?<!\bte\s)(?<!\bse\s)\b(voy|vas|va|vamos|vais|van)\s+a\s+acabar" + _FIN_ES, _I)
 _RE_ESTOY_ACABANDO = re.compile(r"(?<!\bme\s)(?<!\bte\s)(?<!\bse\s)\b(estoy|estás|está|estamos|están)\s+acabando"
                                 + _FIN_ES, _I)
+# "acabar" conjugado sin pronombre y con el lugar detrás: "Acabó dentro de mí", "que acabes en mi boca". Sin el
+# lugar no se toca ("acabó la cena", "acabes de llegar" son de terminar).
+_ACABAR_SIN_PRON = {
+    "acabo": "me corro", "acabas": "te corres", "acaba": "se corre", "acabamos": "nos corremos",
+    "acabáis": "os corréis", "acaban": "se corren", "acabé": "me corrí", "acabaste": "te corriste",
+    "acabó": "se corrió", "acabaron": "se corrieron", "acabes": "te corras", "acaben": "se corran",
+    "acabaré": "me correré", "acabarás": "te correrás", "acabará": "se correrá", "acabarán": "se correrán",
+}
+_RE_ACABAR_LUGAR = re.compile(r"(?<!\bme\s)(?<!\bte\s)(?<!\bse\s)(?<!\bnos\s)(?<!\bos\s)\b("
+                              + "|".join(_ACABAR_SIN_PRON) + r")(?=\s+(?:dentro|encima|sobre|fuera|"
+                              r"en\s+(?:mi|tu|su|mis|tus|sus|nuestr\w+|vuestr\w+)\b))", _I)
 _RE_TAN_DURO = re.compile(r"\btan\s+dur(?:o|amente)\b", _I)
 
 
@@ -778,6 +789,7 @@ def _a_correrse(original: str, t: str) -> str:
     t = _RE_PROCLITICO.sub(lambda m: f"{m.group(1)} {m.group(2) or ''}"
                            + ("corriendo" if m.group(3).lower().endswith("ndo") else "correr"), t)
     t = _RE_PROC_FINITO.sub(lambda m: f"{m.group(1)} {_VENIR_FINITO[m.group(2).lower()]}", t)
+    t = _RE_ACABAR_LUGAR.sub(lambda m: _igual_mayusculas(m.group(0), _ACABAR_SIN_PRON[m.group(1).lower()]), t)
     t = _RE_IR_A_ACABAR.sub(lambda m: _igual_mayusculas(m.group(0), f"{_PERSONA_AUX[m.group(1).lower()]} "
                                                        f"{m.group(1).lower()} a correr"), t)
     t = _RE_ESTOY_ACABANDO.sub(lambda m: _igual_mayusculas(m.group(0), f"{_PERSONA_AUX[m.group(1).lower()]} "
