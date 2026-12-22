@@ -277,6 +277,24 @@ class TestDamnGood(unittest.TestCase):
         es = "Es un buen mecánico, pero tiene un coche de mierda."
         self.assertEqual(modismos.arreglar("He's a damn good mechanic, but his car is shit.", es), es)
 
+    def test_de_mierda_se_reintenta(self):
+        # Hueco de mo-02: "mecánica de mierda" pasaba el banco; ahora es un calco que provoca reintento
+        from traductor.texto import PROBLEMAS_LEVES_REINTENTO, evaluar_traduccion
+        problemas = evaluar_traduccion("Your sister is a damn good mechanic.", "Tu hermana es una mecánica de mierda.")
+        self.assertIn("calco", problemas)
+        self.assertTrue(PROBLEMAS_LEVES_REINTENTO.intersection(problemas))
+        # Bien dicho: no se avisa
+        self.assertNotIn("calco", evaluar_traduccion("Your sister is a damn good mechanic.",
+                                                     "Tu hermana es una mecánica de puta madre."))
+
+    def test_banco_vigila_de_mierda(self):
+        import json
+        from pathlib import Path
+        banco = json.loads((Path(__file__).parent / "datos" / "banco_traduccion.json").read_text(encoding="utf-8"))
+        caso = next(c for c in banco["casos"] if c["id"] == "af-34")
+        self.assertIn("damn good", caso["en"])
+        self.assertIn("de mierda", caso["no_debe"])
+
 
 class TestNarracionEnPrimera(unittest.TestCase):
     def test_avisa(self):
