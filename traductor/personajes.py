@@ -657,6 +657,31 @@ def oyente_contradicho(ctx: ContextoLinea | None, original: str, traduccion: str
     return contrario not in personas_con_genero_en(original)
 
 
+# Palabras corrientes que también son nombres de la ficha (los apodos, si están en la ficha como alias, ya valen): no cuentan como nombre inventado.
+APODOS_PERMITIDOS = frozenset({"isla", "chica", "dan"})
+
+
+def nombres_inventados(ficha: "FichaPersonajes | None", original: str, traduccion: str) -> list[str]:
+    """Nombres de la ficha que la traducción trae y el inglés no tiene ("You grab her" -> "Agarras a Marta").
+
+    Cuenta como "el inglés lo tiene" si nombra al personaje por cualquier nombre o alias, o por una forma
+    corta o mal escrita que empieza igual ("Marti" -> "Martiifer"). El protagonista no cuenta, ni los apodos y
+    palabras corrientes de ``APODOS_PERMITIDOS``. No se corrige solo: el traductor reintenta con una nota."""
+    if ficha is None or not traduccion or not original:
+        return []
+    inicios = {w[:3].casefold() for w in re.findall(r"[^\W\d_]{3,}", original)}
+    en_original = {id(p) for p in ficha.mencionados_en(original)}
+    inventados: list[str] = []
+    for nombre, forma in ficha.formas_en(traduccion).items():
+        pers = ficha.buscar(nombre)
+        if pers is None or pers.es_protagonista or id(pers) in en_original:
+            continue
+        if forma.casefold() in APODOS_PERMITIDOS or limpiar_nombre(nombre)[:3].casefold() in inicios:
+            continue
+        inventados.append(forma)
+    return inventados
+
+
 def resolver_linea(ficha: FichaPersonajes | None, texto: str, info: InfoLinea | None = None) -> ContextoLinea:
     """Averigua hablante, destinatario y personajes mencionados de una línea (texto ORIGINAL)."""
     if ficha is None or not ficha.personajes:

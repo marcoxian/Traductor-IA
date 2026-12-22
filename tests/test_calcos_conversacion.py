@@ -38,6 +38,26 @@ class Acotaciones(unittest.TestCase):
             with self.subTest(original=original):
                 self.assertEqual(modismos.arreglar(original, mala), buena)
 
+    def test_moan_en_otras_formas(self):
+        casos = [
+            ("*moan* Right there, Bruno.", "*gimió* Justo ahí, Bruno.", "*gime* Justo ahí, Bruno."),
+            ("*moans*", "*gimió*", "*gime*"),
+            ("*moan* Keep going…", "*mujer gimiendo* Sigue…", "*gime* Sigue…"),
+            ("*moan* So warm.", "*sollozo* Qué calentito.", "*gime* Qué calentito."),
+            ("*moan* Closer.", "*gimió suavemente* Más cerca.", "*gime* Más cerca."),
+            ("*soft moan* Okay…", "*sollozo suave* Vale…", "*gime suavemente* Vale…"),
+            ("*quiet moan* Teo...", "*susurro de deseo* Teo...", "*gime bajito* Teo..."),
+            ("*muffled moan*", "*gimo ahogado*", "*gemido ahogado*"),
+            ("*moans louder*", "Gemido más fuerte.", "*gime más fuerte*"),
+        ]
+        for original, mala, buena in casos:
+            with self.subTest(original=original, mala=mala):
+                self.assertEqual(modismos.arreglar(original, mala), buena)
+
+    def test_moan_no_borra_la_frase(self):
+        # el modelo metió la frase entre asteriscos: cambiarla por "*gime*" la perdería
+        self.assertEqual(modismos.arreglar("*moan* I'm here!", "*¡Estoy aquí!*"), "*¡Estoy aquí!*")
+
     def test_rabillo_del_ojo(self):
         self.assertEqual(modismos.arreglar("From the corner of her eye, she saw it.",
                                            "Con un rincón de ojo lo vio."), "Por el rabillo del ojo lo vio.")

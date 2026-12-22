@@ -18,6 +18,7 @@ from __future__ import annotations
 
 import json
 import re
+from collections.abc import Sequence
 from dataclasses import dataclass
 from functools import lru_cache
 from pathlib import Path
@@ -286,6 +287,31 @@ def _decidir_hard(texto: str) -> Decision | None:
         m = patron.search(limpio)
         if m and _PISTAS_HARD.search(limpio[:m.start()] + " " + limpio[m.end():]):
             return Decision("hard", sentido, termino, "pistas de sexo en la frase")
+    return None
+
+
+# "hard" de fuerza que solo se sabe por la escena: "It wasn't meant to be that damn hard!" justo después de una
+# bofetada ("Ow! Why'd you smack me?"). Sin la escena puede ser "difícil" (un examen), así que solo lo usa quien
+# conoce las líneas de antes (el motor de Ren'Py) y solo para comprobar y corregir lo ya traducido: la caché no
+# cambia, porque la misma frase en otra escena sí puede ser "difícil". El sujeto es "it/that" (el golpe), no "this"
+# ("Ow... this is so hard", haciendo algo difícil). Solo la frase negada ("no era para tanto"): "That must be hard"
+# tras "He kicked me out" es compasión, o sea "difícil".
+_HARD_DEL_GOLPE = re.compile(rf"\b(?:it|that)(?:(?:['’]s|\s+is|\s+was)\s+not|\s+(?:is|was)n['’]t)\s+"
+                             rf"(?:(?:supposed|meant)\s+to\s+(?:be|have\s+been)\s+)?{_INTENSIDAD}{_HARD}{_FIN_HARD}",
+                             _I)
+_GOLPE = re.compile(r"\b(?:slap\w*|smack\w*|punch\w*|spank\w*|whack\w*|kick(?:s|ed|ing)?|ou+ch+|o+w+|"
+                    r"hits?\s+(?:me|you|him|her))\b", _I)
+
+
+def hard_por_escena(texto: str, escena: Sequence[str] = ()) -> Decision | None:
+    """"hard" es la fuerza de un golpe por lo que acaba de pasar (``escena`` = líneas de antes, en inglés, las
+    más cercanas al final). None si la escena no lo dice o si la frase ya se decide sola (``decidir``)."""
+    limpio = _MARCAS.sub(" ", texto or "")
+    if not escena or not _HARD_DEL_GOLPE.search(limpio) or _HARD_DIFICIL.search(limpio) \
+            or _decidir_hard(texto) is not None:
+        return None
+    if _GOLPE.search(_MARCAS.sub(" ", " ".join(escena))) or _GOLPE.search(limpio):
+        return Decision("hard", "fuerte", "", "golpe en la escena")
     return None
 
 
@@ -580,14 +606,16 @@ def _bien_de(d: Decision) -> re.Pattern:
     return re.compile(cuerpo.pattern + "|" + insulto.pattern, _I)
 
 
-def sentido_equivocado(original: str, traduccion: str) -> list[Decision]:
+def sentido_equivocado(original: str, traduccion: str, escena: Sequence[str] = ()) -> list[Decision]:
     """Decisiones que la traducción NO respeta (vacía = bien o nada que comprobar).
 
-    Para el pecho, "tetas" también cuenta como fallo si el inglés no es vulgar ("chest" es neutro)."""
+    Para el pecho, "tetas" también cuenta como fallo si el inglés no es vulgar ("chest" es neutro).
+    ``escena`` (líneas de antes, en inglés) añade lo que solo se sabe por ella (``hard_por_escena``)."""
     if not traduccion:
         return []
     fallos = []
-    for d in decidir(original):
+    por_escena = hard_por_escena(original, escena) if escena else None
+    for d in decidir(original) + ([por_escena] if por_escena else []):
         if d.sentido in SENTIDOS_VULGARES:
             if not _bien_de(d).search(traduccion):
                 fallos.append(d)  # suavizada, inventada o con otra parte del cuerpo
@@ -775,12 +803,13 @@ def _sin_dificil(sentido: str, t: str) -> str:
     return _RE_DIFICIL_SUELTO.sub(lambda m: _igual_mayusculas(m.group(0), raiz + ("s" if m.group(1) else "")), t)
 
 
-def forzar_sentido(original: str, traduccion: str) -> str:
+def forzar_sentido(original: str, traduccion: str, escena: Sequence[str] = ()) -> str:
     """Último recurso tras los reintentos: cambia la palabra del otro sentido cuando es seguro hacerlo
     (cofre <-> pecho; "un cofre fuerte" -> "una caja fuerte"; "acabar"/"venirse" -> "correrse" si el inglés es
-    el orgasmo; "difícil" -> "duro"/"fuerte" si "hard" es físico). Lo demás se deja como está."""
+    el orgasmo; "difícil" -> "duro"/"fuerte" si "hard" es físico). Lo demás se deja como está.
+    ``escena``: ver ``sentido_equivocado``."""
     resultado = traduccion
-    for d in sentido_equivocado(original, traduccion):
+    for d in sentido_equivocado(original, traduccion, escena):
         if d.palabra in ("come", "cum") and d.sentido == "vulgar":
             resultado = _a_correrse(original, resultado)
         if d.sentido in _SENTIDOS_HARD:

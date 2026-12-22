@@ -103,6 +103,8 @@ tests/                  unittest; tests/datos/ con archivos de prueba inventados
 - **RPG Maker:** `www/data/*.json`, con copia `.bak` del original.
 - **Ren'Py:** `game/tl/`. `oyentes_del_archivo` saca a quién se habla por los turnos (A-B-A) e
   `InfoLinea.oyente` lo pasa como pista; si la 2.ª persona lo contradice, se reintenta (nunca se corrige solo).
+  Tras traducir, `corregir_por_escena` mira las 4 líneas de antes (`ambiguas.hard_por_escena`: «that hard» tras un
+  golpe es «fuerte»), sin tocar la caché.
 - **CSV de idiomas:** columna de español.
 - **Unity:**
   - `inyectar_unity()` escribe `AutoTranslatorConfig.ini` (Endpoint=CustomTranslate) e instala el plugin.

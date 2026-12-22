@@ -1297,7 +1297,7 @@ _HONEST_EN = re.compile(r"honest", re.IGNORECASE)
 # NO: el reintento pone los asteriscos con palabras sin sentido ("*knock knock*" -> "*pacota pacota*"); las
 # conocidas se arreglan en código (modismos._ACOTACIONES_FIJAS) y las demás solo se avisan.
 PROBLEMAS_LEVES_REINTENTO = frozenset({"numeros", "calco", "imperativo_negativo", "tartamudeo", "genero_oyente",
-                                       "tiempo_verbal", "parentesis", "narracion_1p"})
+                                       "tiempo_verbal", "parentesis", "narracion_1p", "nombre_inventado"})
 
 # Problemas graves: si persisten tras los reintentos NO se guarda en la caché (se reintentará en otra sesión).
 PROBLEMAS_GRAVES = frozenset({
@@ -1789,6 +1789,7 @@ _GUIA_REINTENTO = {
     "corchetes": "No añadas corchetes [ ] que el original no tenga: solo se conservan los que ya estaban (como [mc]).",
     "etiquetas": "Conserva exactamente las etiquetas de formato del original.",
     "nombre_perdido": "Conserva los nombres propios de los personajes tal y como aparecen en el original.",
+    "nombre_inventado": "No añadas nombres de personajes que el original no tiene: si dice 'her' o 'she', traduce 'ella'.",
     "numeros": "Conserva exactamente las cifras del original: no cambies, quites ni añadas ningún número.",
     "imperativo_negativo": ("Una prohibición con 'tú' lleva el verbo en subjuntivo acabado en -s ('Don't pretend' = "
                             "'No finjas', 'Don't send it' = 'No lo envíes'); con varios, 'vosotros' ('No finjáis')."),

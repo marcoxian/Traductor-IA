@@ -52,9 +52,12 @@ _FUCK_SEXO = (
     rf"\b{_FUCK}\s+(?:\[\w+\]|(?-i:[A-Z][a-z]))|"
     # sin objeto: "want to fuck", "let's fuck", "we fucked", "get fucked", "fucked like mad"
     r"\b(?:to|wanna|gonna|let['’]?s|lets|will|would|could|can|should|must|might|did|never|we|they|you|i|he|she)"
-    r"\s+(?:\w+\s+)?fuck(?:ed)?\b(?!\s+(?:around|up|off|with|over|it|that|this|yourself|yourselves|himself|herself|"
+    r"\s+(?:\w+\s+)?fuck(?:s|ed)?\b(?!\s+(?:around|up|off|with|over|it|that|this|yourself|yourselves|himself|herself|"
     r"themselves))|"
     r"\b(?:get|gets|got|getting|be|been|being)\s+fucked\b(?!\s+up)|"
+    # "fuck hard", pero no "that/so/too fucking hard": ahí "fucking" solo refuerza ("This lid shouldn't be that
+    # fucking hard to open" -> "tan difícil de follar")
+    r"(?<!\bthat\s)(?<!\bso\s)(?<!\btoo\s)(?<!\bhow\s)(?<!\bvery\s)(?<!\bthis\s)"
     rf"\b{_FUCK}\s+(?:like|hard|harder|deeper|rough|senseless|silly|all\s+night)\b|"
     # sustantivo: "a good fuck", "fuck buddy", "hate-fucked", "much fucking", "start fucking!"
     r"\b(?:good|great|quick|amazing|luxurious)\s+fuck\b|\bfuck[\s-]*(?:buddy|buddies|toy|doll|boy|girl|fest)\w*|"
@@ -425,6 +428,12 @@ def _frase_entera(original: str, traduccion: str) -> str:
 
 # Acotaciones de sonido entre asteriscos mal traducidas: inglés -> (bien, formas malas conocidas).
 # Solo se cambia si la traducción es una de las malas; cualquier otra se respeta.
+# "*moan*" sale también en pasado ("*gimió*"), contado por un narrador ("*mujer gimiendo*") o como otro ruido.
+_MOAN_MAL = {"solloza", "sollozo", "sollozo suave", "mujer solloza", "murmur", "murmura", "murmullo", "murmurio",
+             "murmuración", "susurro", "susurro de placer", "suspira", "suspira suave", "suspiro", "suspiro suave",
+             "dar un suspiro", "jadeo", "jamarse los dientes", "gimi", "gimió", "gimió suavemente", "gimiendo",
+             "mujer", "mujer gimiendo", "mujer gimiendo de placer", "mujer suspira", "mujer suspirando", "groan",
+             "moan"}
 _ACOTACIONES = {
     "gasp": ("ahoga un grito", {"asfixia", "asfixio", "asfixiado", "¡joder!", "joder", "¡joder"}),
     "gasps": ("ahoga un grito", {"asfixia", "asfixio", "asfixiado", "¡joder!", "joder", "¡joder"}),
@@ -436,8 +445,8 @@ _ACOTACIONES = {
     "yawns": ("bosteza", {"y boste", "y bostezo", "yawns"}),
     "whimper": ("gimotea", {"solloza", "suspiro", "lloriqueo"}),
     "whimpers": ("gimotea", {"solloza", "suspiro", "lloriqueo"}),
-    "moan": ("gime", {"solloza", "gimo"}),
-    "moans": ("gime", {"solloza"}),
+    "moan": ("gime", _MOAN_MAL | {"gimo"}),
+    "moans": ("gime", _MOAN_MAL),
     "hngh": ("mmf", {"asfixia"}),
 }
 # Acotaciones de un solo sentido: se escriben SIEMPRE igual, diga lo que diga el modelo ("*pout*" salió como
@@ -465,6 +474,8 @@ _ACOTACIONES_FIJAS = {
     "sniff, sniff": "snif, snif", "blush": "se sonroja", "blushes": "se sonroja", "blushing": "sonrojándose",
     "gulp, gulp": "glup, glup", "gulp, gulp, gulp": "glup, glup, glup", "glug, glug": "glu, glu",
     "groan": "gruñe", "groans": "gruñe", "loud groan": "gruñe fuerte", "loud moan": "gime fuerte",
+    "soft moan": "gime suavemente", "quiet moan": "gime bajito", "muffled moan": "gemido ahogado",
+    "moans louder": "gime más fuerte", "moans silently": "gime en silencio",
     "burp": "eructa", "burps": "eructa", "loud burp": "eructa fuerte", "slurp": "sorbe", "slurps": "sorbe",
     "scream": "grita", "screams": "grita", "yell": "grita", "yells": "grita", "hums": "tararea",
     "voice cracks": "se le quiebra la voz", "deep breath": "respira hondo", "whisper": "susurra",

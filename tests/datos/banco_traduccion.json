@@ -205,6 +205,7 @@
   {"id": "af-28", "categoria": "modismos", "hablante": "Irene", "en": "This lock is really hard to open.", "debe": ["dif[ií]cil|cuesta|complicad"], "no_debe": ["\\bdur[oa]\\b"]},
   {"id": "af-29", "categoria": "modismos", "hablante": "Tomás", "en": "It's getting harder to sleep lately.", "debe": ["dif[ií]cil|cuesta|complicad"], "no_debe": ["\\bdur[oa]\\b"]},
   {"id": "af-30", "categoria": "modismos", "hablante": "Irene", "en": "You should try harder to convince your brother.", "debe": [], "no_debe": ["\\bdur[oa]\\b|duramente"]},
-  {"id": "af-31", "categoria": "modismos", "hablante": "Tomás", "en": "Trust me, I learned that the hard way.", "debe": [], "no_debe": ["\\b(?:dur[oa]|dif[ií]cil)\\s+(?:manera|forma|camino|modo)\\b|\\b(?:manera|forma|camino|modo)\\s+(?:dur[oa]|dif[ií]cil)\\b"]}
+  {"id": "af-31", "categoria": "modismos", "hablante": "Tomás", "en": "Trust me, I learned that the hard way.", "debe": [], "no_debe": ["\\b(?:dur[oa]|dif[ií]cil)\\s+(?:manera|forma|camino|modo)\\b|\\b(?:manera|forma|camino|modo)\\s+(?:dur[oa]|dif[ií]cil)\\b"]},
+  {"id": "af-32", "categoria": "palabrotas", "hablante": "Tomás", "en": "Why is this stupid lid so fucking hard to open?", "debe": [], "no_debe": ["\\bf[oó]ll\\w*"]}
  ]
 }

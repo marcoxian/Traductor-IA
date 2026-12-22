@@ -42,7 +42,7 @@ except ImportError:  # pragma: no cover
 from . import ambiguas, cifras, config, modismos, prompts
 from .config import Perfil
 from .genero import HOMBRE, MUJER, marcas_genero
-from .personajes import ContextoLinea, InfoLinea, aplicar_concordancia, oyente_contradicho, resolver_linea
+from .personajes import ContextoLinea, InfoLinea, aplicar_concordancia, nombres_inventados, oyente_contradicho, resolver_linea
 from .registro import AZUL, RESET, VERDE
 from .texto import (
     PROBLEMAS_LEVES_REINTENTO,
@@ -780,6 +780,7 @@ class OllamaTranslator:
         ultimos_problemas: list[str] = []
         ultimos_perdidos: list[str] = []
         ultimos_equivocados: list[ambiguas.Decision] = []
+        ultimos_inventados: list[str] = []
         primer_candidato: str | None = None
         primeros_problemas: list[str] = []
         # Personajes que nombra el original: si la traducción los pierde ("SCN - Habitación de Marisa"
@@ -806,6 +807,9 @@ class OllamaTranslator:
                     forma = "femenino ('¿estás segura?', 'eres amiga')" if d.genero == MUJER else \
                         "masculino ('¿estás seguro?', 'eres amigo')"
                     nota = f"{nota} Se habla a {ctx.etiqueta_de(d)}: lo que se dice de 'tú' va en {forma}.".strip()
+                if "nombre_inventado" in ultimos_problemas and ultimos_inventados:
+                    nota = (f"{nota} El original no nombra a {', '.join(ultimos_inventados)}: "
+                            "no pongas ese nombre.").strip()
                 if "calco" in ultimos_problemas and mejor_candidato:
                     nota = f"{nota} {modismos.nota_reintento(modismos.calcos(texto, mejor_candidato))}".strip()
                 if nota:
@@ -830,6 +834,9 @@ class OllamaTranslator:
                 problemas.append("sentido_equivocado")
             if oyente_contradicho(ctx, texto, candidato):
                 problemas.append("genero_oyente")
+            inventados = nombres_inventados(ficha, texto, candidato)
+            if inventados:
+                problemas.append("nombre_inventado")
             if intento == 1:
                 primer_candidato, primeros_problemas = candidato, list(problemas)
             g = gravedad(problemas)
@@ -839,6 +846,7 @@ class OllamaTranslator:
                 ultimos_problemas = problemas
                 ultimos_perdidos = perdidos
                 ultimos_equivocados = equivocados
+                ultimos_inventados = inventados
 
             # "nombre_perdido", "sentido_equivocado" y "numeros" no son graves: se reintenta mientras queden
             # intentos y, si no se arregla, se acepta la mejor versión (con el cambio seguro cofre -> pecho).

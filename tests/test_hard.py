@@ -68,6 +68,80 @@ class TestComprobarHard(unittest.TestCase):
             self.assertNotIn("difícil", nota)
 
 
+class TestHardPorEscena(unittest.TestCase):
+    """"It wasn't meant to be that hard!" justo después de un golpe: "fuerte", no "difícil"."""
+    GOLPE = ("Ow! Why'd you smack me, Lorna?", "*giggle* You had it coming.")
+
+    def test_tras_un_golpe_es_fuerte(self):
+        for frase in ("It wasn't supposed to be that damn hard!", "It wasn't meant to be that fucking hard!",
+                      "Relax, that wasn't hard.", "It's not that hard, Teo."):
+            with self.subTest(frase=frase):
+                d = ambiguas.hard_por_escena(frase, self.GOLPE)
+                self.assertIsNotNone(d)
+                self.assertEqual(d.sentido, "fuerte")
+
+    def test_sin_golpe_o_sin_escena_no_se_decide(self):
+        frase = "It wasn't meant to be that hard!"
+        self.assertIsNone(ambiguas.hard_por_escena(frase, ()))
+        self.assertIsNone(ambiguas.hard_por_escena(frase, ("The exam starts now.", "I studied all night.")))
+        self.assertIsNone(sentido(frase))  # sin escena puede ser "difícil"
+        self.assertEqual(ambiguas.sentido_equivocado(frase, "¡No tenía que ser tan difícil!"), [])
+
+    def test_otras_frases_tras_un_golpe_no_se_deciden(self):
+        for frase in ("Ugh, this is so hard!",                # algo que cuesta hacer, no el golpe
+                      "It's hard to stay mad at you.",       # dificultad
+                      "That must be hard.",                  # sin negar: compasión
+                      "It was hard.",
+                      "You hit me so hard!"):                # ya lo decide la frase sola
+            with self.subTest(frase=frase):
+                self.assertIsNone(ambiguas.hard_por_escena(frase, self.GOLPE))
+
+    def test_comprobar_y_forzar_con_la_escena(self):
+        frase, mala = "It wasn't supposed to be that damn hard!", "¡No tenía que ser tan difícil, joder!"
+        self.assertTrue(ambiguas.sentido_equivocado(frase, mala, self.GOLPE))
+        self.assertEqual(ambiguas.forzar_sentido(frase, mala, self.GOLPE), "¡No tenía que ser tan fuerte, joder!")
+        self.assertEqual(ambiguas.forzar_sentido(frase, mala), mala)  # sin la escena no se toca
+
+    def test_renpy_corrige_con_las_lineas_de_antes(self):
+        from traductor.motores.renpy import corregir_por_escena, escenas_del_archivo
+        tl = ("translate spanish a_1:\n\n    # l \"Ow! Why'd you smack me, Lorna?\"\n    l \"¡Ay!\"\n\n"
+              "translate spanish a_2:\n\n    # n \"*giggle* You had it coming.\"\n    n \"*risita* Te lo merecías.\"\n\n"
+              "translate spanish a_3:\n\n    # l \"It wasn't supposed to be that damn hard!\"\n"
+              "    l \"It wasn't supposed to be that damn hard!\"\n")
+        lineas = tl.splitlines(keepends=True)
+        escenas = escenas_del_archivo(lineas, "spanish")
+        escena = escenas[len(lineas) - 1]
+        self.assertEqual(escena, ("Ow! Why'd you smack me, Lorna?", "*giggle* You had it coming."))
+        self.assertEqual(corregir_por_escena("It wasn't supposed to be that damn hard!",
+                                             "¡No tenía que ser tan difícil!", escena),
+                         "¡No tenía que ser tan fuerte!")
+        self.assertEqual(corregir_por_escena("It's hard to explain.", "Es difícil de explicar.", escena),
+                         "Es difícil de explicar.")
+
+
+class TestFuckingDeRefuerzo(unittest.TestCase):
+    """"that/so fucking hard": "fucking" solo refuerza; "follar" en la traducción es un calco."""
+
+    def test_follar_es_calco(self):
+        for original, mala in (("This lid shouldn't be that fucking hard to open!",
+                                "¡Esta tapa no debería ser tan difícil de follar al abrir!"),
+                               ("Why is this so fucking hard?", "¿Por qué es tan difícil follar esto?")):
+            with self.subTest(original=original):
+                self.assertIn("calco", evaluar_traduccion(original, mala))
+
+    def test_sexo_de_verdad_no_se_avisa(self):
+        for original, buena in (("Fuck me harder!", "¡Fóllame más fuerte!"),
+                                ("He fucks so hard.", "Folla tan fuerte."),
+                                ("Fucking hard, like animals.", "Follando duro, como animales.")):
+            with self.subTest(original=original):
+                self.assertNotIn("calco", evaluar_traduccion(original, buena))
+
+    def test_moan_no_es_murmur(self):
+        self.assertEqual(modismos.arreglar("*moan* You're driving me crazy, Teo...",
+                                           "*murmur* Me estás volviendo loca, Teo..."),
+                         "*gime* Me estás volviendo loca, Teo...")
+
+
 class TestCalcosTryHarderHardWay(unittest.TestCase):
     """"try harder" -> "intentar más duro" y "the hard way" -> "de la dura manera" (modismos.py)."""
 

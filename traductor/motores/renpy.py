@@ -27,7 +27,7 @@ from pathlib import Path
 
 from ..ollama import OllamaTranslator
 from ..personajes import InfoLinea, oyentes_por_turnos
-from .. import acotaciones
+from .. import acotaciones, ambiguas
 from ..texto import quitar_corchetes_de_mas, reinsertar_saltos, tiene_texto_visible
 from .rpgmaker import traductor_acepta_info
 
@@ -124,6 +124,27 @@ def oyentes_del_archivo(lineas: list[str], idioma: str | None = None) -> dict[in
     dialogos = [p for p in leer_cadenas(lineas, idioma) if not p.es_cadena]
     oyentes = oyentes_por_turnos([p.id_hablante for p in dialogos])
     return {p.linea: o for p, o in zip(dialogos, oyentes) if o is not None}
+
+
+def escenas_del_archivo(lineas: list[str], idioma: str | None = None, ventana: int = 4) -> dict[int, tuple[str, ...]]:
+    """Línea física -> las ``ventana`` líneas de diálogo de antes, en inglés (también las ya traducidas)."""
+    dialogos = [p for p in leer_cadenas(lineas, idioma) if not p.es_cadena]
+    textos = [desescapar(p.original) for p in dialogos]
+    return {p.linea: tuple(textos[max(0, i - ventana):i]) for i, p in enumerate(dialogos) if i}
+
+
+def corregir_por_escena(original: str, traducido: str, escena: tuple[str, ...] | list[str]) -> str:
+    """Lo que solo se sabe por la escena ("It wasn't meant to be that hard!" tras una bofetada: "fuerte", no
+    "difícil"). El traductor no ve las líneas de antes, así que se corrige aquí, sin tocar la caché."""
+    if not escena or ambiguas.hard_por_escena(original, escena) is None:
+        return traducido
+    nuevo = ambiguas.forzar_sentido(original, traducido, escena)
+    if nuevo != traducido:
+        log.info("Corregido por la escena: %s -> %s", traducido[:60], nuevo[:60])
+    if ambiguas.sentido_equivocado(original, nuevo, escena):
+        log.warning("Revisar a mano ('hard' es la fuerza de un golpe, no 'difícil'): %s -> %s", original[:60],
+                    nuevo[:60])
+    return nuevo
 
 
 def _sin_traducir(original: str, actual: str) -> bool:
@@ -269,6 +290,7 @@ class InyectorRenPy:
             shutil.copy2(ruta, copia)
         acepta_info = traductor_acepta_info(self.translator)
         oyentes = oyentes_del_archivo(lineas, idioma) if acepta_info else {}
+        escenas = escenas_del_archivo(lineas, idioma)
         escritas = 0
         for inicio in range(0, len(pendientes), self.tam_bloque):
             bloque = pendientes[inicio:inicio + self.tam_bloque]
@@ -283,6 +305,7 @@ class InyectorRenPy:
                 trad = (trad or "").strip()
                 if not trad or trad == texto:
                     continue
+                trad = corregir_por_escena(texto, trad, escenas.get(p.linea, ()))
                 if len(segs) > 1:
                     trad = reinsertar_saltos(trad, segs)
                     # Con los saltos ya puestos, cada trozo se compara con el suyo: "Yes.\n(Was it?)" ->
