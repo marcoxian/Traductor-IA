@@ -173,6 +173,7 @@ _IMPERFECTOS = {"ser": ("eran", "erais"), "ir": ("iban", "ibais"), "ver": ("veí
 _FORMAS: dict[str, str] = {}                      # «están» -> «estáis» (todo menos el subjuntivo presente)
 _SUBJUNTIVO: dict[str, tuple[str, str]] = {}      # «vengan» -> («vengáis», «venir»)
 _INFINITIVOS: set[str] = set()
+_PRESENTE: dict[str, str] = {}                    # «fingir» -> «fingen» (lo usa ``prohibiciones``)
 
 
 def _sin_tildes(texto: str) -> str:
@@ -196,6 +197,7 @@ def _cambiar_vocal(raiz: str, vocal: str, por: str) -> str:
 def _anotar(inf: str, pres: tuple[str, str], subj: tuple[str, str], pret: tuple[str, str], pasado: str,
             futuro: str, imperfecto: tuple[str, str]) -> None:
     _INFINITIVOS.add(inf)
+    _PRESENTE.setdefault(inf, pres[0])
     _SUBJUNTIVO.setdefault(subj[0], (subj[1], inf))
     for tercera, segunda in (pres, pret, imperfecto,
                              (pasado + "ran", pasado + "rais"), (pasado + "sen", pasado + "seis"),

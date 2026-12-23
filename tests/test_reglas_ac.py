@@ -262,13 +262,18 @@ class TestTraductorReintenta(unittest.TestCase):
         self.assertIn("'damn good' significa", self.prompts[1])           # nota del reintento
 
     def test_reintenta_el_imperativo(self):
-        t = self._traductor(["No finge que no lo viste.", "No finjas que no lo viste."])
+        t = self._traductor(["No lo menciono.", "No lo menciones."])
+        self.assertEqual(t.translate("Don't mention that trip."), "No lo menciones.")
+        self.assertIn("No finjas", self.prompts[1])                       # el ejemplo de la nota
+
+    def test_el_imperativo_que_se_sabe_conjugar_no_gasta_reintentos(self):
+        t = self._traductor(["No finge que no lo viste."])
         self.assertEqual(t.translate("Don't pretend you missed it."), "No finjas que no lo viste.")
-        self.assertIn("No finjas", self.prompts[1])
+        self.assertEqual(len(self.prompts), 1)
 
     def test_si_no_se_arregla_acepta_la_mejor(self):
-        t = self._traductor(["No finge que no lo viste."])
-        self.assertEqual(t.translate("Don't pretend you missed it."), "No finge que no lo viste.")
+        t = self._traductor(["No lo menciono."])
+        self.assertEqual(t.translate("Don't mention that trip."), "No lo menciono.")
 
     def test_reintenta_el_genero_del_oyente(self):
         perfil = Perfil(contexto="CTX", personajes=_ficha())

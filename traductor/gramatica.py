@@ -10,6 +10,8 @@
   necesita conjugar, así que se reintenta con una nota.
 - ``tartamudeo_como_yo``: "I-It threw her" es un tartamudeo de "It", no "yo"; el modelo pone "Yo... La
   lanzó". Solo se detecta.
+- ``arreglar_tartamudeo``: "H-hi" traducido "H-ola", "W-What?" traducido "¿C-qué?" -> "H-hola", "¿Q-qué?": lo que
+  se repite es el principio de la palabra española. Se corrige con una lista cerrada de palabras.
 - ``tiempo_verbal_imposible``: "as you fuck me" traducido "mientras me follaré" o "mientras te follar", y
   "Quiero que me follarás". Tras "mientras" y "quiero que" no va futuro. Solo se detecta.
 
@@ -19,7 +21,7 @@ from __future__ import annotations
 
 import re
 
-__all__ = ["arreglar_determinantes", "arreglar_tratamiento_vocativo", "imperativo_negativo_mal", "tartamudeo_como_yo",
+__all__ = ["arreglar_determinantes", "arreglar_tartamudeo", "arreglar_tratamiento_vocativo", "imperativo_negativo_mal", "tartamudeo_como_yo",
            "tiempo_verbal_imposible"]
 
 _I = re.IGNORECASE
@@ -142,6 +144,42 @@ def tartamudeo_como_yo(original: str, traduccion: str) -> str | None:
     if _EN_YO.search(sin_tartamudeo):
         return None
     return m.group(1)
+
+
+# "H-hi" -> "H-ola" (partió "Hola") o "W-what" -> "C-qué" (otra letra). Solo con palabras muy corrientes.
+_EN_TARTAMUDEO = re.compile(rf"(?<![\w'’-])({_L})-(?:\1-)*\1", _I)
+_ES_TARTAMUDEO = re.compile(rf"(?<![\w'’-])(?P<rep>(?P<x>{_L})-(?:(?P=x)-)*)(?P<resto>{_L}+)(?![\w'’-])", _I)
+_PALABRAS_TARTAMUDEO = frozenset("""hola adiós sí no yo tú tu él el ella esto esta este está están estoy estás eso esa ese es
+eres soy era qué que quién cómo como cuándo dónde pero porque para por gracias perdón perdona siento lo la los las un una
+mi me te se de del con sin ya ahora aquí ahí así algo nada todo nunca también solo sólo muy más antes bueno buenas vale
+claro espera para pare vamos oye mira deja déjame joder mierda dios mamá papá señor señora puedo puedes tengo tienes
+quiero sé creo voy vas hay ha has he cuidado detente ayuda socorro basta""".split())
+
+
+def _inicial(palabra: str) -> str:
+    return palabra[0].lower().translate(str.maketrans("áéíóú", "aeiou"))
+
+
+def arreglar_tartamudeo(original: str, traduccion: str) -> str:
+    """"¡H-ola!" -> "¡H-hola!", "¿C-qué?" -> "¿Q-qué?", "V-me voy" -> "M-me voy". Solo si el inglés tartamudea y la
+    palabra (o la palabra partida) está en la lista; si valen las dos lecturas ("D-el"), no se toca."""
+    if not original or not traduccion or "-" not in traduccion or not _EN_TARTAMUDEO.search(original):
+        return traduccion
+
+    def _cambio(m: re.Match) -> str:
+        x, resto = m.group("x"), m.group("resto")
+        if _inicial(x) == _inicial(resto) or m.group(0).lower() in original.lower():
+            return m.group(0)
+        partida = (x + resto).lower() in _PALABRAS_TARTAMUDEO
+        otra_letra = len(resto) > 1 and resto.lower() in _PALABRAS_TARTAMUDEO
+        if partida == otra_letra:
+            return m.group(0)
+        if partida:
+            return m.group("rep") + (x if resto.isupper() else x.lower()) + resto
+        inicial = _inicial(resto)
+        return m.group("rep").replace(x, inicial.upper() if x.isupper() else inicial) + resto
+
+    return _ES_TARTAMUDEO.sub(_cambio, traduccion)
 
 
 # --------------------------------------------------------------------------- Verbo imposible tras "mientras"

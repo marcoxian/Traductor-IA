@@ -16,8 +16,10 @@ from pathlib import Path
 from . import acotaciones, modismos
 from .espana import a_espanol_de_espana
 from .narracion import a_tercera
+from .prohibiciones import a_tu
 from .vosotros import TRATO_FORMAL_EN as _TRATO_FORMAL_EN, a_vosotros
-from .gramatica import (arreglar_determinantes, arreglar_tratamiento_vocativo, imperativo_negativo_mal,
+from .gramatica import (arreglar_determinantes, arreglar_tartamudeo, arreglar_tratamiento_vocativo,
+                        imperativo_negativo_mal,
                         tartamudeo_como_yo, tiempo_verbal_imposible)
 from .genero import corregir_primera_persona, es_genero_marcado, narracion_en_primera
 
@@ -973,6 +975,8 @@ def postprocesar_traduccion(texto: str, original: str = "") -> str:
     r = a_espanol_de_espana(r, original)
     r = a_vosotros(r, original)          # "¿Están listos?" ("you guys") -> "¿Estáis listos?"
     r = a_tercera(r, original)           # "La observé dormir" ("He watched her sleep") -> "La observó dormir"
+    r = a_tu(r, original)                # "No finge que…" ("Don't pretend…") -> "No finjas que…"
+    r = arreglar_tartamudeo(original, r)  # "¡H-ola!" ("H-hi!") -> "¡H-hola!"
     # 6e. Determinante masculino con sustantivo femenino ("muchos actualizaciones" -> "muchas actualizaciones")
     r = arreglar_determinantes(r)
     r = arreglar_tratamiento_vocativo(original, r)   # "El Sr. Lopez, …" -> "Sr. Lopez, …" (vocativo)

@@ -335,12 +335,54 @@ class TestAcotacionesFijas(unittest.TestCase):
         for en, es in (
                 # la primera frase dice algo más que la acotación
                 ("*phone rings* Just a moment.", "El teléfono suena mucho. Un momento."),
-                # otro número de frases: no se sabe dónde va
-                ("Stop... *gasp* who is there?", "Para, ¿quién anda ahí?"),
                 # a mitad de frase, o sin traducción fija
                 ("I will *gasp* tell you.", "Te lo contaré."),
                 ("Stop... *zorp* who is there?", "Para... ¿quién anda ahí?")):
             with self.subTest(en=en, es=es):
+                self.assertEqual(acotaciones.recolocar(en, es), es)
+
+
+class TestAcotacionIntercalada(unittest.TestCase):
+    def test_se_repone(self):
+        for en, es, bien in (
+                ("I *hic* love you guys!", "¡Os quiero a todos!", "¡Os quiero *hip* a todos!"),
+                ("You can *hic* trust me.", "Puedes confiar en mí.", "Puedes confiar *hip* en mí."),
+                ("Why did you... *cough* call me?", "¿Por qué... me has llamado?", "¿Por qué... *tose* me has llamado?"),
+                ("Stop... *gasp* who is there?", "Para, ¿quién anda ahí?", "Para, *ahoga un grito* ¿quién anda ahí?"),
+                ("Run! Now! *pant* They are here!", "¡Corre ya! ¡Están aquí!", "¡Corre ya! *jadea* ¡Están aquí!")):
+            with self.subTest(en=en):
+                self.assertEqual(acotaciones.recolocar(en, es), bien)
+
+    def test_no_se_toca(self):
+        for en, es in (
+                ("I *really* love you.", "Te quiero mucho, de verdad."),        # énfasis, no un ruido
+                ("I *yawn* need a bed.", "Bostezo, necesito una cama."),          # ya lo dice con palabras
+                ("Wait. *pant* Go on.", "Espera y sigue"),                        # entre frases, y no hay dos frases
+                ("I *hic* love *hic* you.", "Te quiero."),                        # dos
+                ("I *hic* know.", "Lo sé.")):                                     # sin sitio
+            with self.subTest(en=en):
+                self.assertEqual(acotaciones.recolocar(en, es), es)
+
+
+class TestParentesisEnExtremo(unittest.TestCase):
+    def test_se_repone(self):
+        for en, es, bien in (
+                ("(Crap, crap, crap!) Hi there!", "¡Mierda! ¡Mierda! ¡Mierda! ¡Hola!",
+                 "(¡Mierda! ¡Mierda! ¡Mierda!) ¡Hola!"),
+                ("(He knows.) Good evening, Paula.", "Lo sabe. Buenas noches, Paula.",
+                 "(Lo sabe.) Buenas noches, Paula."),
+                ("Good evening. Come in. (I love that hat.)", "Buenas noches. Pasa. ¡Me encanta ese sombrero!",
+                 "Buenas noches. Pasa. (¡Me encanta ese sombrero!)")):
+            with self.subTest(en=en):
+                self.assertEqual(acotaciones.recolocar(en, es), bien)
+
+    def test_no_se_toca(self):
+        for en, es in (
+                ("(He knows.) Good evening, Paula.", "Lo sabe, buenas noches, Paula."),        # no cuadran las frases
+                ("(Oh no, he saw me!) Oh, good morning!", "¡Joder! ¡Me vio!"),                  # falta el saludo
+                ("(Optional) Choose a color.", "Elige un color. Opcional."),                    # una aclaración
+                ("I left (finally) that town.", "Me fui por fin de ese pueblo.")):              # en medio
+            with self.subTest(en=en):
                 self.assertEqual(acotaciones.recolocar(en, es), es)
 
 

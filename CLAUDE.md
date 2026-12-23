@@ -71,12 +71,15 @@ traductor/
                         toda la frase (verbos, pronombres, posesivos) o nada; lista cerrada de verbos
   narracion.py          "La observé dormir" → "La observó dormir" si el inglés narra en 3.ª persona ("He watched her…"):
                         verbos, "me", "mi" y "conmigo", o nada (el aviso lo da genero.narracion_en_primera)
-  gramatica.py          determinante + sustantivo femenino (se corrige), "No finge" y tartamudeo "I-It" (se reintenta)
+  prohibiciones.py      "No finge"/"No pare" → "No finjas"/"No pares" ("Don't…" con "tú"; usa las tablas de vosotros.py)
+  gramatica.py          determinante + sustantivo femenino y tartamudeo "H-ola" → "H-hola" (se corrigen); prohibición
+                        que no se sabe conjugar y tartamudeo "I-It" (se reintentan)
   modismos.py           frases hechas y palabrotas: pista en el glosario, detección del calco ("maldita buena") y
                         arreglo seguro de "You're welcome" y "Later." (arreglar); quita la explicación de una pista
                         que el modelo copió en la frase (quitar_pista_copiada)
   acotaciones.py        pensamientos "(…)" y acotaciones "*…*": recolocar() los vuelve a poner en código (también trozo
-                        a trozo tras los saltos de Ren'Py) y perdidas() avisa de lo que queda ("parentesis", "acotacion")
+                        a trozo tras los saltos de Ren'Py; ruidos a mitad de frase y el pensamiento que abre o cierra la
+                        línea, si las frases cuadran) y perdidas() avisa de lo que queda ("parentesis", "acotacion")
   cifras.py             líneas de estadísticas ("★Q Exp + 550  ★Oil + 660"): solo se traducen las etiquetas,
                         una a una; las cifras se copian (lo usan _traducir_unidad y el diccionario del proxy)
   analizador.py         Paso 0: deduce protagonista y personajes con su género, con evidencia
@@ -96,8 +99,8 @@ tests/                  unittest; tests/datos/ con archivos de prueba inventados
 2. `OllamaTranslator.translate()` / `traducir_textos()` resuelve el contexto con `resolver_linea(ficha, texto, info)`.
 3. Construye el prompt: INSTRUCCION, contexto del juego, glosario y la frase anterior en modo seguro.
 4. Llama a Ollama.
-5. `limpiar_respuesta` deja solo la traducción (y `postprocesar_traduccion` aplica `espana.py`, `vosotros.py` y
-   `narracion.py`).
+5. `limpiar_respuesta` deja solo la traducción (y `postprocesar_traduccion` aplica `espana.py`, `vosotros.py`,
+   `narracion.py` y `prohibiciones.py`).
 6. `evaluar_traduccion` revisa el resultado; si hay problemas graves, o leves de `PROBLEMAS_LEVES_REINTENTO`
    (cifras, calcos, "No finge", tartamudeo, género del oyente por turnos, paréntesis, narración en 1.ª), reintenta
    con una nota. "ustedes" (lo que `vosotros.py` no pudo cambiar) y las acotaciones `*…*` perdidas solo
@@ -130,6 +133,8 @@ columna de hablante → personaje de la ficha y variables `{flag=…}` → nombr
 
 - **`prompts.INSTRUCCION`:** no cambiarla sin regenerar el dataset y reentrenar, porque el modelo afinado depende
   de ella. Si hay que añadir algo, va detrás (contexto, glosario, notas de reintento).
+- **Glosario global:** los textos de menú (`config._TERMINOS_DE_MENU`: "ON", "About", "Back"…) solo entran en el prompt
+  si el texto es de menú; en una frase estropeaban la traducción. Si el glosario del juego trae el término, manda él.
 - **Caché:** la clave depende del texto y del contexto, así que al cambiar el contexto deja de coincidir. Para
   reaprovechar lo hecho se usa `--solo-genero` (`reaprovechar_cache_de`, `sembrar_traduccion`). Nada que falle la
   puerta de calidad entra en la caché.

@@ -150,7 +150,10 @@ python 1_traducir_juego.py --ruta "D:\Juegos\MiJuego" --solo-genero     # juego 
 
 Archivos **globales y privados** en `glosarios/`, a partir de sus plantillas `*.ejemplo.json`:
 
-- `glosario_activo.json`: términos para todos los juegos.
+- `glosario_activo.json`: términos para todos los juegos. Los textos de menú que dentro de una frase significan otra
+  cosa («ON» = «SÍ», «About» = «Acerca de», «Back», «Miss» = «Señorita»…; lista `_TERMINOS_DE_MENU` de
+  `traductor/config.py`) solo se piden en textos de menú («Music: ON»), no en frases («worried about the exam»): ahí
+  empeoraban la traducción. Los del `glosario.json` del juego se piden siempre.
 - `nombres_protegidos.json`: nombres protegidos globales.
 - `correcciones_locales.json`: tus correcciones de nombres y lugares que el modelo deforma, comodines del
   protagonista y códigos de hablante sin ficha. Se aplican al retocar cada traducción.
@@ -188,6 +191,9 @@ Maker) y `glosario_adulto.json`.
   frase entera (verbos, «me», «mi», «conmigo») o no la toca: la deja igual si el inglés dice *I*, *me* o *you*, si
   puede faltar un *I* (*Told him so.*), con futuro, con *they* o si «me» va con el verbo de otro («me miró»). Lo que
   queda se avisa y se reintenta (`narracion_1p`).
+- **Prohibiciones** (`traductor/prohibiciones.py`). «Don't pretend…» → «No finge que…» pasa a «No finjas que…», y «No
+  pare» o «No se preocupe», a «No pares» y «No te preocupes». No toca nada si el inglés trata de usted (*sir*), si
+  habla a varios o si quedaría algo de usted en la frase («No abra su bolso»).
 - **Palabras con dos sentidos** (`traductor/ambiguas.py`). Pistas como «her chest», «stab you in the chest»,
   «treasure chest», «open the chest» o «get it off your chest» (frase hecha). Con *hard*, «you're so hard» es
   «duro» y «I want it harder» es «más fuerte»: si sale «difícil», se reintenta; «hard to explain» o «a hard
@@ -244,8 +250,9 @@ Maker) y `glosario_adulto.json`.
   «¡FUEEERROOOO!») o lleva «mamada/follón», se cambia en código por «¡JODER!» o «¡JODEEER!» (tantas «e» como «u»,
   y con las mayúsculas y los signos del inglés). «¡Mierda!» o «¡Mierdaaa!» se dejan.
 - **Gramática** (`traductor/gramatica.py`). Se corrige solo el determinante masculino delante de un sustantivo que
-  siempre es femenino («muchos actualizaciones», «un Navidad», «al recepción»). Se reintentan las prohibiciones mal
-  conjugadas («Don't pretend» → «No finge»/«No finja»; con tú es «No finjas») y el tartamudeo leído como «yo»
+  siempre es femenino («muchos actualizaciones», «un Navidad», «al recepción») y el tartamudeo mal partido («H-hi!» →
+  «¡H-ola!» pasa a «¡H-hola!», «¿C-qué?» a «¿Q-qué?»; lista cerrada de palabras). Se reintentan las prohibiciones mal
+  conjugadas que `prohibiciones.py` no sabe arreglar («Don't mention it» → «No lo menciono») y el tartamudeo leído como «yo»
   («I-It threw her» → «Yo... la lanzó»). También el verbo imposible tras «mientras» o «quiero que» («as you fuck
   me» → «mientras me follaré», «mientras te follar»; es «mientras me follas»). Al llamar a alguien con tratamiento
   («Mr. Lopez, …») se quita el «El/La» que el modelo añade («El Sr. Lopez, …» → «Sr. Lopez, …»).
@@ -275,7 +282,9 @@ Maker) y `glosario_adulto.json`.
   ponen justo antes del paréntesis o la acotación y nunca dentro de ella. Si los paréntesis siguen mal, se
   reintenta (aviso `parentesis`). Una acotación conocida entre dos frases también se repone («Espera... ¿qué es eso?» →
   «Espera... *ahoga un grito* ¿qué es eso?»), y si el modelo la dijo como frase («El teléfono suena. Espera.») se
-  cambia por la acotación. Una rara o a mitad de frase que se pierde solo da el aviso
+  cambia por la acotación. Un ruido conocido a mitad de frase se repone a la misma altura («I \*hic\* love you guys!» →
+  «¡Os quiero \*hip\* a todos!»). Y si se pierden los paréntesis del pensamiento que abre o cierra la línea, se reponen
+  si las frases cuadran («(Crap, crap!) Hi!» → «(¡Mierda! ¡Mierda!) ¡Hola!»). Una acotación rara que se pierde solo da el aviso
   `acotacion`: al reintentarla, el modelo se inventaba palabras («*pacota pacota*»).
 - **Narración en 3.ª persona contada en 1.ª.** «He sat by the door» → «Me senté junto a la puerta»: si el inglés
   no dice nada de «yo» ni de «tú» y una oración empieza por *He/She/They*, un «me», «mi» o «yo», o un verbo en

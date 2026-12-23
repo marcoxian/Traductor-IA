@@ -206,8 +206,11 @@ MODISMOS: tuple[Modismo, ...] = (
     Modismo("I owe you", _re(r"\bowe\s+you\s+(?:for|one|big)\b"), "te debo una", mal=_re(r"\bte\s+debo\s+por\b")),
     # "every last drop of cum" -> "cada soltar de semen" (3 veces en un juego): se arregla también en código
     # y "Every. Last. Drop." (partida con puntos) -> "Cada soltar de semen"
-    Modismo("every last drop", _re(r"\bevery\W+(?:last\W+)?drop\b"), "hasta la última gota",
+    Modismo("every last drop", _re(r"\bevery\W+(?:last\W+|single\W+)?drop\b"), "hasta la última gota",
             mal=_re(r"\bcada\W+soltar\b")),
+    # "She licks up every last drop" -> "Se la traga todo": sin la gota
+    Modismo("every last drop (sin la gota)", _re(r"\bevery\W+(?:last|single)\W+drop\b"), "hasta la última gota",
+            bien=_re(r"\bgot(?:a|as|ita|itas)\b")),
     Modismo("what was that about", _re(r"\bwhat\s+was\s+that\s+(?:all\s+)?about\b"),
             "¿a qué ha venido eso?, ¿y eso?", mal=_re(r"\bse\s+trataba\s+eso\b|\bde\s+qu[eé]\s+se\s+trataba\b")),
     Modismo("break a leg", _re(r"\bbreak\s+a\s+leg\b"), "mucha suerte",
@@ -388,6 +391,8 @@ _DE_MIERDA = _re(r"\bde\s+mierda\b")
 _CADA_GOTA_PUNTOS_EN = _re(r"\bevery\.\s*last\.\s*drop\b")
 # "Cada soltar de semen", "Cada. Última. Gota", "Cada gota": la frase entera, sin lo que se inventó ("de semen")
 _CADA_SOLTAR_PUNTOS = _re(r"\bcada\W+(?:[uú]ltim[oa]\W+)?(?:soltar|gota)\b(?:\s+de\s+(?:semen|leche|corrida))?")
+_SEMEN_EN = _re(r"\b(?:cum|semen|sperm|jizz|seed|spunk|milk|load)\b")
+_SOLTAR_INVENTADO = _re(r"\b(cada\s+soltar)\s+de\s+(?:semen|leche|corrida)\b")
 _TRY_HARD = next(m for m in MODISMOS if m.clave == "try harder")
 _HARD_WAY = next(m for m in MODISMOS if m.clave == "the hard way")
 _HARD_EN = _re(r"\bhard(?:er|est)?\b")
@@ -405,7 +410,7 @@ _INTENTAR_FUERZA = _re(r"\b(int[eé]nt\w*(?:\s+[^\s.,;:!?¡¿…]+){0,2}?)\s+con
 _TRY_ALGO_EN = _re(r"\b(?:try|tries|tried|trying)\b[^.!?]{0,25}?\bhard(?:er|est)?\s+(?:to|not|at|and)\b")
 _FISICO_EN = _re(r"\b(?:push|pull|squeez|press|hit|punch|kick|lift|grip|grab|hold|pound|thrust|throw|break|shove|"
                  r"slam|bite|suck|ram|rub|lift|carry|open)\w*")
-_MANERA_DURA = _re(r"\b(?:de|por|a)\s+(?:la|el)\s+(?:(?:dur[oa]|dif[ií]cil)\s+(?:manera|forma|camino|modo)|"
+_MANERA_DURA = _re(r"\b(?:(?:de|por|a)\s+)?(?:la|el)\s+(?:(?:dur[oa]|dif[ií]cil)\s+(?:manera|forma|camino|modo)|"
                    r"(?:manera|forma|camino|modo)\s+(?:dur[oa]|dif[ií]cil))\b")
 _BUENO_ELOGIO_EN = _re(r"\bgood\s+(?:girl|boy|man|dog|kitty|pup|puppy|lad|wife|woman|kid)\b")
 _BUENO_FEM = _re(r"\bbueno\s+(?=(?:chica|niña|perra|gatita|esposa|mujer|cría)\b)")
@@ -475,6 +480,7 @@ _ACOTACIONES_FIJAS = {
     "soft moan": "gime suavemente", "quiet moan": "gime bajito", "muffled moan": "gemido ahogado",
     "moans louder": "gime más fuerte", "moans silently": "gime en silencio",
     "burp": "eructa", "burps": "eructa", "loud burp": "eructa fuerte", "slurp": "sorbe", "slurps": "sorbe",
+    "sip": "da un sorbo", "sips": "da un sorbo",
     "scream": "grita", "screams": "grita", "yell": "grita", "yells": "grita", "hums": "tararea",
     "voice cracks": "se le quiebra la voz", "deep breath": "respira hondo", "whisper": "susurra",
     "long breath": "respira hondo", "snort": "resopla", "snorts": "resopla", "whistle": "silba",
@@ -602,8 +608,10 @@ def _arreglar_calcos(original: str, r: str) -> str:
         r = _cambiar(_RINCON_DEL_OJO, "por el rabillo del ojo", r)
     if _CADA_GOTA_PUNTOS_EN.search(original):
         r = _CADA_SOLTAR_PUNTOS.sub("Hasta. La. Última. Gota", r)
-    elif re.search(r"\bevery\W+(?:last\W+)?drop\b", original, _I):
-        r = re.sub(r"\bcada\s+soltar\b", lambda m: _como(m.group(0), "hasta la última gota"), r, flags=_I)
+    elif re.search(r"\bevery\W+(?:last\W+|single\W+)?drop\b", original, _I):
+        if not _SEMEN_EN.search(original):  # "cada soltar de leche": eso no lo dice el inglés
+            r = _SOLTAR_INVENTADO.sub(r"\1", r)
+        r = re.sub(r"\bcada\s+soltar(?:\s+gota)?\b", lambda m: _como(m.group(0), "hasta la última gota"), r, flags=_I)
     if re.search(r"\blips\s+are\s+sealed\b", original, _I):
         r = _LABIOS_SELLADOS.sub(lambda m: _como(m.group(0), "seré una tumba" if m.group(1).lower() == "mis"
                                                  else "seremos una tumba"), r)

@@ -343,6 +343,24 @@ _TRATAMIENTO_GLOSARIO = re.compile(r"^(señor|señora|señorita|don|doña)\s+(\S
 _VARIANTES_TRATAMIENTO = r"Sr\.?|Sra\.?|Srta\.?|señor|señora|señorita|don|doña|D\.|Dña\."
 
 
+# Textos de menú del glosario global que dentro de una frase significan otra cosa: "ON" = "SÍ" (6 % de las frases de
+# varios juegos), "About" = "Acerca de" (4 %), "Back" = "Volver", "Miss" = "Señorita" ("I miss you"), "Swallow" =
+# "Golondrina"... Ahí la pista obligatoria estorba, y hasta estropea el género: con "About" el modelo decía "¿estás
+# segura?" a un hombre, y sin ella acierta. Solo se piden en textos de menú (ver ``_es_texto_de_menu``).
+_TERMINOS_DE_MENU = frozenset("""on off about back start next done help load save open change run continue hard miss
+clean slow lie enter return skip test study swallow note add instant remove attack escape quit guard cook display
+space cap medium item""".split())
+_FIN_DE_FRASE = re.compile(r"[.!?…]")
+_CODIGOS_MENU = re.compile(r"\\[A-Za-z]+(?:\[[^\]]*\])?|<[^<>]*>|\{[^{}]*\}")
+
+
+def _es_texto_de_menu(texto: str) -> bool:
+    """"About", "Skip intro", "Music: ON" sí; "Think about it." o "Miss you!" no. Una palabra sola siempre lo es."""
+    visible = _CODIGOS_MENU.sub(" ", texto)
+    palabras = re.findall(r"[^\W\d_]+(?:['’][^\W\d_]+)*", visible)
+    return len(palabras) <= 1 or (len(palabras) <= 3 and not _FIN_DE_FRASE.search(visible))
+
+
 @dataclass
 class Perfil:
     """Glosario, contexto, nombres protegidos y ficha de personajes que se aplican a una traducción."""
@@ -370,6 +388,9 @@ class Perfil:
     # Palabras con dos sentidos ("chest": cofre / pecho; "safe": caja fuerte): si la frase deja claro el
     # sentido, se pide en su glosario y se comprueba la traducción (``traductor.ambiguas``).
     palabras_ambiguas: bool = True
+    # Términos que pone el propio juego en su glosario.json (en minúsculas): se piden siempre, aunque estén en
+    # ``_TERMINOS_DE_MENU``.
+    terminos_del_juego: frozenset = frozenset()
     _patrones_glosario: list = field(init=False, repr=False, default_factory=list)
     _patrones_nombres: list = field(init=False, repr=False, default_factory=list)
     _patrones_bd: list = field(init=False, repr=False, default_factory=list)
@@ -428,6 +449,8 @@ class Perfil:
         de siempre (misma clave de caché). ``con_ambiguas=False`` omite el sentido decidido de "chest",
         "safe"... (los lotes no lo usan: vale para UNA frase, no para todas las del lote)."""
         encontrados = [(en, es) for patron, en, es in self._patrones_glosario if patron.search(texto)]
+        if any(self._solo_de_menu(en) for en, _ in encontrados) and not _es_texto_de_menu(texto):
+            encontrados = [(en, es) for en, es in encontrados if not self._solo_de_menu(en)]
         if self._patrones_bd:
             ya = {en.casefold() for en, _ in encontrados}
             extra = [(en, es) for patron, en, es in self._patrones_bd
@@ -440,6 +463,10 @@ class Perfil:
             # Frases hechas que el modelo traduce palabra por palabra ("busting my ass", "damn good")
             encontrados += modismos.terminos(texto, encontrados)
         return encontrados
+
+    def _solo_de_menu(self, en: str) -> bool:
+        clave = en.strip().casefold()
+        return clave in _TERMINOS_DE_MENU and clave not in self.terminos_del_juego
 
     def valor_glosario(self, termino: str) -> str | None:
         """Traducción del glosario (global o del juego) para exactamente ``termino``, sin notas."""
@@ -649,6 +676,7 @@ def cargar_perfil(juego: str | None = None, ruta_juego: str | Path | None = None
     glosario = dict(cargar_json(GLOSARIO_GLOBAL, {}))
     nombres = dict(cargar_json(NOMBRES_GLOBAL, {}))
     carpeta: Path | None = None
+    del_juego: dict = {}
 
     if juego:
         juego_resuelto = resolver_perfil_existente(juego)
@@ -659,7 +687,8 @@ def cargar_perfil(juego: str | None = None, ruta_juego: str | Path | None = None
             carpeta = carpeta_juego(juego_resuelto)
 
         if carpeta.is_dir():
-            glosario.update(cargar_json(carpeta / "glosario.json", {}))
+            del_juego = cargar_json(carpeta / "glosario.json", {})
+            glosario.update(del_juego)
             nombres.update(cargar_json(carpeta / "nombres_protegidos.json", {}))
         else:
             log.info("No existe %s: se usa solo el perfil global. "
@@ -692,6 +721,7 @@ def cargar_perfil(juego: str | None = None, ruta_juego: str | Path | None = None
     return Perfil(
         juego=juego,
         glosario=glosario,
+        terminos_del_juego=frozenset(en.strip().casefold() for en in del_juego),
         contexto=contexto,
         nombres_protegidos=nombres,
         personajes=ficha,

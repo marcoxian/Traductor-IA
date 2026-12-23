@@ -231,6 +231,16 @@
   {"id": "na-01", "categoria": "narracion", "en": "He ignored the guard and walked off.", "no_debe": ["\\b(?:me|mi|yo)\\b", "\\b(?:ignoré|alejé|fui|marché)\\b"]},
   {"id": "na-02", "categoria": "narracion", "en": "He offered to carry the heavy boxes.", "no_debe": ["\\b(?:me|mi|yo)\\b", "\\b(?:ofrecí)\\b"]},
   {"id": "na-03", "categoria": "narracion", "en": "He bought the ring from an old sailor.", "no_debe": ["\\b(?:me|mi|yo)\\b", "\\b(?:compré)\\b"]},
-  {"id": "na-04", "categoria": "narracion", "en": "He stared at the painting because he liked it.", "no_debe": ["\\b(?:me|mi|yo)\\b", "\\b(?:miré|observé|quedé)\\b"]}
+  {"id": "na-04", "categoria": "narracion", "en": "He stared at the painting because he liked it.", "no_debe": ["\\b(?:me|mi|yo)\\b", "\\b(?:miré|observé|quedé)\\b"]},
+  {"id": "me-01", "categoria": "genero_2p_oyente", "hablante": "Irene", "oyente": "Gael", "en": "Are you sure you're not worried about the exam?", "genero_2p": "hombre"},
+  {"id": "me-02", "categoria": "palabras_de_menu", "hablante": "Paula", "oyente": "Dario", "en": "I miss you so much when you're away.", "debe": ["ech(?:o|ar) (?:mucho |tanto )?de menos"], "no_debe": ["señorita", "extraño"]},
+  {"id": "me-03", "categoria": "palabras_de_menu", "hablante": "Tomás", "en": "Just swallow the pill and go back to sleep.", "debe": ["tr[aá]g"], "no_debe": ["golondrina", "\\bvolver\\b"]},
+  {"id": "me-04", "categoria": "palabras_de_menu", "hablante": "Irene", "en": "Come on, get off my chair and help me!", "debe": ["silla"], "no_debe": ["\\bs[ií]\\b", "fuera de", "\\bayuda\\b"]},
+  {"id": "me-05", "categoria": "palabras_de_menu", "en": "Music: ON", "debe": ["m[uú]sica", "\\bs[ií]\\b|activad"], "no_debe": []},
+  {"id": "im-13", "categoria": "imperativo_negativo", "hablante": "Paula", "oyente": "Gael", "en": "Don't pretend like you didn't see the letter!", "debe": ["\\b(?:finjas|hagas)\\b"], "no_debe": ["\\bfinges?\\b", "\\bfinja\\b"]},
+  {"id": "tm-01", "categoria": "tartamudeo", "hablante": "Irene", "en": "H-hello! W-what are you doing here?", "debe": ["hola|buenas", "qué"], "no_debe": ["h-ola", "\\b[cw]-qu"]},
+  {"id": "af-48", "categoria": "acotaciones", "hablante": "Tomás", "en": "You can *hic* always count on me.", "debe": ["\\*hip\\*"]},
+  {"id": "af-49", "categoria": "pensamientos", "hablante": "Irene", "en": "(Damn, he saw me!) Oh, good morning!", "debe": ["^\\([^()]+\\)", "buenos días"]},
+  {"id": "ae-09", "categoria": "modismos", "hablante": "Tomás", "en": "He drank every single drop of the soup.", "debe": ["gota"], "no_debe": ["soltar"]}
  ]
 }

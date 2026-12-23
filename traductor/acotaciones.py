@@ -130,6 +130,88 @@ def _acotacion_media(trozo_o: str, trozo_t: str) -> str:
     return f"{trozo_t[:i]}*{conocida}* {trozo_t[i:]}"
 
 
+# Ruidos que cortan la frase: su sitio exacto da igual ("I *hic* love you" = "Os quiero *hip* a todos")
+_INTERRUPCIONES = frozenset("""hic hiccup pant pants huff huffs cough coughs sniff sniffs gulp gulps moan moans groan
+groans grunt grunts sigh sighs yawn yawns gasp gasps inhale inhales giggle giggles chuckle chuckles whimper whimpers
+burp burps glug""".split())
+# Detrás de estas palabras no se corta: van con la siguiente ("a *hip* todos", "no *hip* sé")
+_SIN_CORTE = frozenset("""me te se lo la los las le les nos os el un una unos unas mi mis tu tus su sus a al de del en
+con sin por para y e o u ni que si no muy tan más es he has ha hemos habéis han este esta ese esa""".split())
+_CORTADO_EN = re.compile(r"(?:\.\.\.|…|-)\s*$")
+
+
+def _acotacion_intercalada(trozo_o: str, trozo_t: str) -> str:
+    """"I *hic* love you guys!" -> "¡Os quiero a todos!" pasa a "¡Os quiero *hip* a todos!". Solo ruidos conocidos, una
+    sola acotación, perdida del todo. Si en el inglés va entre dos frases, tiene que ir entre dos frases; si no, tras
+    unos puntos suspensivos o una coma o, a falta de ellos, a la misma altura de la frase."""
+    halladas = list(_ASTERISCOS.finditer(trozo_o))
+    if len(halladas) != 1 or trozo_o.count("*") != 2 or re.search(r"[*(<$\"]", trozo_t) or re.search(r"[(<$\"]", trozo_o):
+        return trozo_t
+    m = halladas[0]
+    clave = m.group(0)[1:-1].strip().lower().rstrip(".!…")
+    conocida = modismos.acotacion_conocida(clave) if clave in _INTERRUPCIONES else None
+    antes, despues = trozo_o[:m.start()].rstrip(), trozo_o[m.end():]
+    n_antes, n_despues = len(re.findall(r"[\w'’]+", antes)), len(re.findall(r"[\w'’]+", despues))
+    if conocida is None or not n_antes or not n_despues or _raices(conocida) & _raices(trozo_t):
+        return trozo_t
+    palabras = list(re.finditer(r"\S+", trozo_t))
+    altura = n_antes / (n_antes + n_despues)
+    # Cortes posibles: antes de la palabra i (nunca dentro de un código con espacios ni de unos corchetes)
+    cortes = [i for i in range(1, len(palabras))
+              if all(trozo_t[:palabras[i].start()].count(a) == trozo_t[:palabras[i].start()].count(c)
+                     for a, c in ("[]", "{}")) and re.search(r"[^\W\d_]", trozo_t[palabras[i].start():])]
+    entre_frases = [i for i in cortes if re.search(r"[.!?…]$", palabras[i - 1].group(0))]
+    if re.search(r"(?<!\.)[.!?]$", antes):
+        cortes = entre_frases
+    else:
+        suspensivos = [i for i in cortes if re.search(r"(?:\.\.\.|…)$", palabras[i - 1].group(0))]
+        if _CORTADO_EN.search(antes) and suspensivos:
+            cortes = suspensivos
+        elif _CORTADO_EN.search(antes) and any(re.search(r"[,;:]$", palabras[i - 1].group(0)) for i in cortes):
+            cortes = [i for i in cortes if re.search(r"[,;:]$", palabras[i - 1].group(0))]
+        else:
+            cortes = [i for i in cortes if re.sub(r"[\W\d_]", "", palabras[i - 1].group(0)).lower() not in _SIN_CORTE]
+    if not cortes:
+        return trozo_t
+    i = min(cortes, key=lambda c: (abs(c / len(palabras) - altura), c))
+    if m.group(0).isupper():
+        conocida = conocida.upper()
+    return f"{trozo_t[:palabras[i].start()]}*{conocida}* {trozo_t[palabras[i].start():]}"
+
+
+_ORACION = re.compile(r"[¿¡]*[^.!?…]*[^\W\d_][^.!?…]*(?:[.!?…]+|$)\s*")
+
+
+def _parentesis_en_extremo(trozo_o: str, trozo_t: str) -> str:
+    """"(Crap, crap!) Hi there!" -> "¡Mierda! ¡Mierda! ¡Hola!" pasa a "(¡Mierda! ¡Mierda!) ¡Hola!". Solo si el inglés
+    empieza o acaba con un pensamiento entre paréntesis, la traducción los perdió del todo y las frases cuadran: tantas
+    fuera como en inglés, y dentro tantas como frases (o trozos entre comas) tenga el pensamiento."""
+    if trozo_o.count("(") != 1 or trozo_o.count(")") != 1 or re.search(r"[()*]", trozo_t):
+        return trozo_t
+    _, nucleo_o, _ = _bordes(trozo_o)
+    antes, nucleo_t, despues = _bordes(trozo_t)
+    al_principio = nucleo_o.startswith("(")
+    m = re.match(r"^\(([^()]+)\)\s*(.+)$" if al_principio else r"^(.*[.!?…~])\s*\(([^()]+)\)$", nucleo_o, re.DOTALL)
+    if m is None:
+        return trozo_t
+    dentro, fuera = (m.group(1), m.group(2)) if al_principio else (m.group(2), m.group(1))
+    if not re.search(r"[.!?…~]\s*$", dentro):  # una aclaración ("(Optional) Choose…"): puede haber cambiado de sitio
+        return trozo_t
+    if len(re.findall(r"\w+", nucleo_t)) < 0.6 * len(re.findall(r"\w+", nucleo_o)):  # se comió una frase: que se reintente
+        return trozo_t
+    frases = _ORACION.findall(nucleo_t)
+    n_fuera = len(_ORACION.findall(fuera))
+    n_dentro = len(frases) - n_fuera
+    if "".join(frases) != nucleo_t or not n_fuera or n_dentro < 1 or n_dentro not in (
+            len(_ORACION.findall(dentro)), len([p for p in dentro.split(",") if re.search(r"[^\W\d_]", p)])):
+        return trozo_t
+    if al_principio:
+        nuevo = f"({''.join(frases[:n_dentro]).rstrip()}) {''.join(frases[n_dentro:])}"
+    else:
+        nuevo = f"{''.join(frases[:n_fuera]).rstrip()} ({''.join(frases[n_fuera:]).rstrip()})"
+    return antes + nuevo + despues
+
+
 def _acotacion_inicial(trozo_o: str, trozo_t: str) -> str:
     """"*pant* Oh, Bruno." -> "Oh, Bruno." pasa a "*jadea* Oh, Bruno." (solo acotaciones de traducción fija);
     "*gulp* Eso." -> "(glup) Eso." pasa a "*glup* Eso." (cualquiera)."""
@@ -308,6 +390,9 @@ def recolocar(original: str, traduccion: str) -> str:
                 break
         else:
             t = _acotacion_media(o, _extremos(o, _acotacion_inicial(o, t)))
+            if "*" in o and "*" not in t:
+                t = _acotacion_intercalada(o, t)
+            t = _parentesis_en_extremo(o, t)
         nuevos.append(t)
     resultado = _unir(nuevos, saltos_t)
     # El modelo movió el salto ("… apurada. (¡Vaya!\nTodos son…)"): envolver el trozo dejaría un "(" de más
