@@ -698,6 +698,26 @@ _PALABRA = re.compile(r"[^\W\d_]+")
 _SIN_TILDE = str.maketrans("áéíóúàèìòùÁÉÍÓÚÀÈÌÒÙ", "aeiouaeiouAEIOUAEIOU")
 
 
+_TARTAMUDEADA = re.compile(r"(?<![\w-])((?:[^\W\d_]-)+)([^\W\d_]{2,})")
+
+
+def _mayuscula_tras_tartamudeo(ficha: "FichaPersonajes", original: str, traduccion: str) -> str:
+    """"L-lia" -> "L-Lia": nombre de la ficha, presente en el inglés, que quedó en minúscula tras el tartamudeo.
+
+    Solo nombres de la ficha: "N-no" o "¿Q-qué?" están bien en minúscula."""
+    en_original = {w.casefold().translate(_SIN_TILDE): w for w in _PALABRA.findall(original)}
+
+    def poner(m: re.Match) -> str:
+        tartamudeo, nombre = m.group(1), m.group(2)
+        bueno = en_original.get(nombre.casefold().translate(_SIN_TILDE))
+        if (bueno is None or not nombre[0].islower() or tartamudeo[-2].casefold() != nombre[0]
+                or ficha.buscar(bueno) is None):
+            return m.group(0)
+        return tartamudeo + bueno.capitalize()
+
+    return _TARTAMUDEADA.sub(poner, traduccion)
+
+
 def restaurar_nombres_ficha(ficha: "FichaPersonajes | None", original: str, traduccion: str,
                             intocables: Iterable[str] = ()) -> str:
     """Devuelve a su forma los nombres de la ficha que salen con tilde ("Lia" -> "Lía") o en español ("Paul" ->
@@ -732,7 +752,7 @@ def restaurar_nombres_ficha(ficha: "FichaPersonajes | None", original: str, trad
                 continue
             bueno = nombre.upper() if mala.isupper() else nombre.capitalize() if nombre.isupper() else nombre
             traduccion = re.sub(rf"(?<![^\W\d_]){re.escape(mala)}(?![^\W\d_])", bueno, traduccion)
-    return traduccion
+    return _mayuscula_tras_tartamudeo(ficha, original, traduccion)
 
 
 def resolver_linea(ficha: FichaPersonajes | None, texto: str, info: InfoLinea | None = None) -> ContextoLinea:

@@ -34,6 +34,12 @@ class TestNombresDeLaFicha(unittest.TestCase):
     def igual(self, en, es, esperado):
         self.assertEqual(self.p.restaurar_nombres(en, es), esperado)
 
+    def test_mayuscula_tras_el_tartamudeo(self):
+        self.igual("P-Paul, wait!", "¡P-paul, espera!", "¡P-Paul, espera!")
+        self.igual("L-Lia?", "¿L-lía?", "¿L-Lia?")
+        self.igual("H-h-helen...", "H-h-helen...", "H-h-Helen...")
+        self.igual("N-No, Paul.", "N-no, Paul.", "N-no, Paul.")  # palabra corriente: se queda
+
     def test_quita_la_tilde(self):
         self.igual("Lia?", "¿Lía?", "¿Lia?")
         self.igual("L-Lia, wait!", "¡L-Lía, espera!", "¡L-Lia, espera!")
