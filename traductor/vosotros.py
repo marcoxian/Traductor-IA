@@ -536,10 +536,22 @@ class _Frase:
         if pron == "se":
             cerca = [v for v in self.verbos if 0 < k - v <= 4 and not any(self.corte(j) for j in range(v + 1, k + 1))]
             if not cerca:
+                if self.sujeto_es_uno(k):
+                    return                                  # «uno de ustedes tiene que quedarse»
                 raise _Duda("¿de quién es el «se»?")
         elif pron in ("los", "las") and not self.objeto and not self.a_vosotros_detras(k):
             return
         self.poner(k, m["raiz"] + ("ros" if infinitivo else "os"))
+
+    def sujeto_es_uno(self, k: int) -> bool:
+        """«uno/ninguno de ustedes … quedarse»: en la misma parte de la frase, el sujeto es uno solo."""
+        j = k
+        while not self.corte(j):
+            j -= 1
+            if self.b[j] == "ustedes" and j > 1 and not self.corte(j) and not self.corte(j - 1) \
+                    and self.b[j - 1] == "de" and self.b[j - 2] in ("uno", "una", "ninguno", "ninguna"):
+                return j == 2 or self.corte(j - 2) or self.b[j - 3] != "a"    # «a uno de ustedes» no es sujeto
+        return False
 
     def a_vosotros_detras(self, k: int) -> bool:
         """«los atrapó a ustedes dos», «recogerlos a los dos», «¿qué le pasó a ustedes?»."""

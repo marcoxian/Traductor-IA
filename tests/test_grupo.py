@@ -109,6 +109,8 @@ class TestTrato(unittest.TestCase):
     def test_grupos_nuevos(self):
         for en, es, esperado in (
             ("One of you lied to me.", "Uno de ustedes me mintió.", "Uno de vosotros me mintió."),
+            ("One of you has to stay here.", "Uno de ustedes tiene que quedarse aquí.",
+             "Uno de vosotros tiene que quedarse aquí."),
             ("The rest of you, come with me.", "El resto de ustedes, vengan conmigo.", "El resto de vosotros, venid conmigo."),
             ("Oh, it's you two. I took you for a customer.", "¡Ah, son ustedes dos!", "¡Ah, sois vosotros dos!"),
             # «hat and dance» no son dos personas
