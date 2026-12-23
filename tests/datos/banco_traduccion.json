@@ -227,6 +227,10 @@
   {"id": "vo-03", "categoria": "tu_usted", "en": "I hope you two have a great night.", "debe": ["\\b(?:paséis|tengáis)\\b"], "no_debe": ["\\bustedes\\b", "\\b(?:pasen|tengan)\\b"]},
   {"id": "vo-04", "categoria": "tu_usted", "en": "You guys can leave your bags here.", "debe": ["\\bpodéis\\b"], "no_debe": ["\\bustedes\\b", "\\bpueden\\b", "\\bsus\\b"]},
   {"id": "vo-05", "categoria": "tu_usted", "en": "Did you two sleep well last night?", "debe": ["\\b(?:dormisteis|habéis)\\b"], "no_debe": ["\\bustedes\\b", "\\bdurmieron\\b"]},
-  {"id": "vo-06", "categoria": "tu_usted", "en": "My parents are ready. They are waiting outside.", "debe": ["\\bestán\\b"], "no_debe": ["\\bestáis\\b"]}
+  {"id": "vo-06", "categoria": "tu_usted", "en": "My parents are ready. They are waiting outside.", "debe": ["\\bestán\\b"], "no_debe": ["\\bestáis\\b"]},
+  {"id": "na-01", "categoria": "narracion", "en": "He ignored the guard and walked off.", "no_debe": ["\\b(?:me|mi|yo)\\b", "\\b(?:ignoré|alejé|fui|marché)\\b"]},
+  {"id": "na-02", "categoria": "narracion", "en": "He offered to carry the heavy boxes.", "no_debe": ["\\b(?:me|mi|yo)\\b", "\\b(?:ofrecí)\\b"]},
+  {"id": "na-03", "categoria": "narracion", "en": "He bought the ring from an old sailor.", "no_debe": ["\\b(?:me|mi|yo)\\b", "\\b(?:compré)\\b"]},
+  {"id": "na-04", "categoria": "narracion", "en": "He stared at the painting because he liked it.", "no_debe": ["\\b(?:me|mi|yo)\\b", "\\b(?:miré|observé|quedé)\\b"]}
  ]
 }

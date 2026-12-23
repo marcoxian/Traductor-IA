@@ -183,6 +183,11 @@ Maker) y `glosario_adulto.json`.
   la frase entera (verbos, pronombres y posesivos) o no la toca: la deja igual si hay trato de respeto (*ladies*,
   *sir*), si otro plural puede hacer la acción (*they*, *my parents*) o si no conoce algún verbo. No sabe si la escena
   es formal (un recepcionista que dice *you two* pasa a «vosotros»). El «ustedes» que queda se avisa.
+- **Narración en 3.ª persona** (`traductor/narracion.py`). Si el narrador cuenta lo que hace él o ella (*He watched her
+  sleep*) y el modelo lo pone en 1.ª, «La observé dormir» → «La observó dormir» y «Me senté» → «Se sentó». Cambia la
+  frase entera (verbos, «me», «mi», «conmigo») o no la toca: la deja igual si el inglés dice *I*, *me* o *you*, si
+  puede faltar un *I* (*Told him so.*), con futuro, con *they* o si «me» va con el verbo de otro («me miró»). Lo que
+  queda se avisa y se reintenta (`narracion_1p`).
 - **Palabras con dos sentidos** (`traductor/ambiguas.py`). Pistas como «her chest», «stab you in the chest»,
   «treasure chest», «open the chest» o «get it off your chest» (frase hecha). Con *hard*, «you're so hard» es
   «duro» y «I want it harder» es «más fuerte»: si sale «difícil», se reintenta; «hard to explain» o «a hard

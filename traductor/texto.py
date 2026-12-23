@@ -15,6 +15,7 @@ from pathlib import Path
 # genero.py y espana.py no importan nada del paquete: no hay ciclo de importación.
 from . import acotaciones, modismos
 from .espana import a_espanol_de_espana
+from .narracion import a_tercera
 from .vosotros import TRATO_FORMAL_EN as _TRATO_FORMAL_EN, a_vosotros
 from .gramatica import (arreglar_determinantes, arreglar_tratamiento_vocativo, imperativo_negativo_mal,
                         tartamudeo_como_yo, tiempo_verbal_imposible)
@@ -971,6 +972,7 @@ def postprocesar_traduccion(texto: str, original: str = "") -> str:
     # 6d. Vocabulario de Latinoamérica que se cambia sin riesgo ("enojado" -> "enfadado", "apúrate" -> "date prisa")
     r = a_espanol_de_espana(r, original)
     r = a_vosotros(r, original)          # "¿Están listos?" ("you guys") -> "¿Estáis listos?"
+    r = a_tercera(r, original)           # "La observé dormir" ("He watched her sleep") -> "La observó dormir"
     # 6e. Determinante masculino con sustantivo femenino ("muchos actualizaciones" -> "muchas actualizaciones")
     r = arreglar_determinantes(r)
     r = arreglar_tratamiento_vocativo(original, r)   # "El Sr. Lopez, …" -> "Sr. Lopez, …" (vocativo)

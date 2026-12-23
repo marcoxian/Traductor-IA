@@ -1053,8 +1053,11 @@ _NO_VERBO_YO = {
     "aquí", "allí", "así", "ahí", "esté", "porqué", "también", "café", "bebé", "puré", "comité", "bidé", "chalé",
     "consomé", "canapé", "cliché", "carné", "bufé", "parqué", "corsé", "cabaré", "chimpancé", "rubí", "esquí",
     "maniquí", "jabalí", "bisturí", "colibrí", "frenesí", "alhelí", "pirulí", "iraní", "israelí", "marroquí",
-    "paquistaní", "saudí", "zahorí", "olé",
+    "paquistaní", "saudí", "zahorí", "olé", "puntapié", "balompié", "paté", "tupé", "suflé", "quinqué",
 }
+# Detrás de esto va un nombre o un adjetivo, no un verbo: "un puntapié", "del café". "la", "lo", "le" no: "la miré"
+NOMBRE_DETRAS = re.compile(r"(?<![^\W\d_])(?:un|una|el|del|al|este|ese|aquel|su|mi|tu|cada|otro|otra|gran|buen|de|con|muy)"
+                           r"\s+$", re.IGNORECASE)
 
 
 # Presente en 1.ª persona ("La observo dormir"). Lista cerrada: casi todo lo que acaba en "-o" es un nombre. Fuera a
@@ -1077,7 +1080,7 @@ def _verbo_en_primera(traduccion: str) -> bool:
         return True
     for m in _ES_VERBO_YO.finditer(traduccion):
         palabra = m.group(0)
-        if palabra.lower() in _NO_VERBO_YO:
+        if palabra.lower() in _NO_VERBO_YO or NOMBRE_DETRAS.search(traduccion[:m.start()]):
             continue
         # Con mayúscula a mitad de frase es un nombre ("José", "Noé"), no un verbo
         antes = traduccion[:m.start()].rstrip()
