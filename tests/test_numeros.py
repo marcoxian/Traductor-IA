@@ -108,8 +108,9 @@ class TestReintento(unittest.TestCase):
         self.assertEqual(len(self.prompts), 2)  # una por etiqueta; las cifras no pasan por el modelo
 
     def test_ustedes_no_pide_otro_intento(self):
-        t = self._traductor(["Ustedes dos piensan igual."])
-        self.assertEqual(t.translate("You two think alike."), "Ustedes dos piensan igual.")
+        # «like them»: hay otro plural, así que ``vosotros`` no lo cambia solo y queda el aviso
+        t = self._traductor(["Ustedes dos piensan como ellos."])
+        self.assertEqual(t.translate("You two think like them."), "Ustedes dos piensan como ellos.")
         self.assertEqual(len(self.prompts), 1)
 
 

@@ -221,6 +221,12 @@
   {"id": "af-44", "categoria": "narracion", "en": "He opened the door and froze.", "no_debe": ["\\b(?:me|mi|yo)\\b", "\\b(?:abrí|quedé)\\b"]},
   {"id": "af-45", "categoria": "narracion", "en": "He nodded and followed her inside.", "no_debe": ["\\b(?:me|mi|yo)\\b", "\\b(?:asentí|seguí)\\b"]},
   {"id": "af-46", "categoria": "narracion", "en": "He poured two glasses of wine.", "debe": ["(?:sirvi|llen|ech|puso|verti)"], "no_debe": ["\\b(?:me|mi|yo)\\b", "\\b(?:serví|puse|eché|llené)\\b"]},
-  {"id": "af-47", "categoria": "narracion", "en": "He lifted her onto the counter.", "no_debe": ["\\b(?:me|mi|yo)\\b", "\\b(?:levanté|subí|puse|alcé)\\b"]}
+  {"id": "af-47", "categoria": "narracion", "en": "He lifted her onto the counter.", "no_debe": ["\\b(?:me|mi|yo)\\b", "\\b(?:levanté|subí|puse|alcé)\\b"]},
+  {"id": "vo-01", "categoria": "tu_usted", "en": "What are you guys doing here?", "debe": ["\\b(?:hacéis|estáis)\\b"], "no_debe": ["\\bustedes\\b", "\\bestán\\b", "\\bhacen\\b"]},
+  {"id": "vo-02", "categoria": "tu_usted", "en": "Both of you, sit down right now.", "debe": ["\\b(?:sentaos|sentad|sentéis)\\b"], "no_debe": ["\\bustedes\\b", "\\bsiéntense\\b"]},
+  {"id": "vo-03", "categoria": "tu_usted", "en": "I hope you two have a great night.", "debe": ["\\b(?:paséis|tengáis)\\b"], "no_debe": ["\\bustedes\\b", "\\b(?:pasen|tengan)\\b"]},
+  {"id": "vo-04", "categoria": "tu_usted", "en": "You guys can leave your bags here.", "debe": ["\\bpodéis\\b"], "no_debe": ["\\bustedes\\b", "\\bpueden\\b", "\\bsus\\b"]},
+  {"id": "vo-05", "categoria": "tu_usted", "en": "Did you two sleep well last night?", "debe": ["\\b(?:dormisteis|habéis)\\b"], "no_debe": ["\\bustedes\\b", "\\bdurmieron\\b"]},
+  {"id": "vo-06", "categoria": "tu_usted", "en": "My parents are ready. They are waiting outside.", "debe": ["\\bestán\\b"], "no_debe": ["\\bestáis\\b"]}
  ]
 }

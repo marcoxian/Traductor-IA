@@ -177,8 +177,12 @@ Maker) y `glosario_adulto.json`.
   riesgo: «enojado» → «enfadado», «lindo» → «bonito», «apúrate» → «date prisa» y «te extraño» → «te echo de
   menos» (solo si el inglés dice *hurry* o *miss*). Además: «viejo», «viejo amigo» o «hermano» al llamar a alguien
   → «tío» (si el inglés dice *bro*, *buddy*, *dude* o *man*), «te amo» → «te quiero», «amo ver…» → «me encanta
-  ver…» y «Buen día» como saludo → «Buenos días». «Ustedes» con confianza solo se avisa, porque arreglarlo pide
-  conjugar los verbos y en España también es de respeto.
+  ver…» y «Buen día» como saludo → «Buenos días».
+- **«Vosotros»** (`traductor/vosotros.py`). Si el inglés habla a varios con confianza (*you guys*, *you two*, *both of
+  you*, «Guys, …»), «¿Están listos?» → «¿Estáis listos?» y «Siéntense, ustedes dos» → «Sentaos, vosotros dos». Cambia
+  la frase entera (verbos, pronombres y posesivos) o no la toca: la deja igual si hay trato de respeto (*ladies*,
+  *sir*), si otro plural puede hacer la acción (*they*, *my parents*) o si no conoce algún verbo. No sabe si la escena
+  es formal (un recepcionista que dice *you two* pasa a «vosotros»). El «ustedes» que queda se avisa.
 - **Palabras con dos sentidos** (`traductor/ambiguas.py`). Pistas como «her chest», «stab you in the chest»,
   «treasure chest», «open the chest» o «get it off your chest» (frase hecha). Con *hard*, «you're so hard» es
   «duro» y «I want it harder» es «más fuerte»: si sale «difícil», se reintenta; «hard to explain» o «a hard

@@ -19,8 +19,8 @@ puede cambiar sin entender la frase:
   cómo...". "El amo", "mi amo" (sustantivo) no se tocan.
 - "Buen día" como saludo -> "Buenos días" ("Que tengas un buen día" no se toca).
 
-"Ustedes" no se cambia aquí: hace falta cambiar también los verbos ("ustedes son" -> "vosotros sois") y a
-veces es respeto. Lo detecta ``texto.evaluar_traduccion`` (problema leve "ustedes", con reintento).
+"Ustedes" no se cambia aquí: hace falta cambiar también los verbos ("ustedes son" -> "vosotros sois"). Lo hace
+``vosotros.a_vosotros`` si no hay dudas; lo que queda lo avisa ``texto.evaluar_traduccion`` ("ustedes", sin reintento).
 """
 from __future__ import annotations
 

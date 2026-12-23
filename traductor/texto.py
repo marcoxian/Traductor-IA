@@ -15,6 +15,7 @@ from pathlib import Path
 # genero.py y espana.py no importan nada del paquete: no hay ciclo de importación.
 from . import acotaciones, modismos
 from .espana import a_espanol_de_espana
+from .vosotros import TRATO_FORMAL_EN as _TRATO_FORMAL_EN, a_vosotros
 from .gramatica import (arreglar_determinantes, arreglar_tratamiento_vocativo, imperativo_negativo_mal,
                         tartamudeo_como_yo, tiempo_verbal_imposible)
 from .genero import corregir_primera_persona, es_genero_marcado, narracion_en_primera
@@ -969,6 +970,7 @@ def postprocesar_traduccion(texto: str, original: str = "") -> str:
 
     # 6d. Vocabulario de Latinoamérica que se cambia sin riesgo ("enojado" -> "enfadado", "apúrate" -> "date prisa")
     r = a_espanol_de_espana(r, original)
+    r = a_vosotros(r, original)          # "¿Están listos?" ("you guys") -> "¿Estáis listos?"
     # 6e. Determinante masculino con sustantivo femenino ("muchos actualizaciones" -> "muchas actualizaciones")
     r = arreglar_determinantes(r)
     r = arreglar_tratamiento_vocativo(original, r)   # "El Sr. Lopez, …" -> "Sr. Lopez, …" (vocativo)
@@ -1651,11 +1653,6 @@ def numeros_cambiados(original: str, traducido: str) -> tuple[list[int], list[in
 # En España "ustedes" es solo de respeto; con confianza se dice "vosotros/vosotras". El modelo lo usa por
 # los datos de Latinoamérica. Si el inglés trata con respeto ("ladies", "sir", "Your Majesty"), vale.
 _USTEDES = re.compile(r"(?<![^\W\d_])ustedes(?![^\W\d_])", re.IGNORECASE)
-_TRATO_FORMAL_EN = re.compile(
-    r"\b(?:ladies|gentlem[ae]n|sirs?|madam|ma['’]?am|mesdames|customers?|guests?|clients?|passengers?|"
-    r"majesty|majesties|highness(?:es)?|excellency|lordships?|ladyships?|esteemed|honou?red|distinguished|"
-    r"officers?|señores|señoras)\b",
-    re.IGNORECASE)
 
 
 # Nombres de personaje genéricos que SÍ se traducen ("Guard" -> "Guardia"): no se exige conservarlos.
