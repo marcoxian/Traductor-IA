@@ -34,10 +34,11 @@ import csv
 import json
 import logging
 import os
+import re
 import shutil
 import sys
 from collections import Counter
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 
 from traductor import config, xunity
@@ -48,7 +49,7 @@ from traductor.genero import (HOMBRE, MUJER, contradice_genero, corregir_plural,
 from traductor.motores import renpy
 from traductor.motores.rpgmaker import InyectorRPGMaker
 from traductor.personajes import (ContextoLinea, FichaPersonajes, InfoLinea, Personaje, aplicar_concordancia,
-                                  es_los_dos, oyentes_por_turnos, resolver_linea, ruta_ficha)
+                                  es_los_dos, genero_de_los_dos, oyentes_por_turnos, resolver_linea, ruta_ficha)
 from traductor.registro import configurar_logging
 from traductor.texto import PATRON_NOMBRE_HABLANTE, PATRON_PREFIJO
 from traductor.unity_dialogos import TablaHablantes, ruta_tabla
@@ -261,6 +262,35 @@ def _plural_en_escena(ctx: ContextoLinea, original: str, traducido: str,
     return None
 
 
+# "Nosotros" que suele ser quien habla y quien escucha, pero no siempre: solo para revisar.
+_QUIZA_LOS_DOS = re.compile(r"\b(?:between\s+us|both\s+of\s+us|we\s+both|(?:the\s+)?two\s+of\s+us)\b", re.IGNORECASE)
+
+
+def _plural_por_turnos(ctx: ContextoLinea, original: str, traducido: str,
+                       oyente: Personaje) -> tuple[str, str, str] | None:
+    """"Nosotros" que contradice a la pareja que forman quien habla y quien escucha según los turnos
+    ("si estuviéramos solas", dicho a un hombre). "probable" si el inglés deja claro que no hay nadie más."""
+    h = ctx.hablante
+    if (h is None or h.es_narrador or ctx.pensamiento or ctx.destinatario_explicito or h.nombre == oyente.nombre
+            or not es_genero_marcado(h.genero) or not es_genero_marcado(oyente.genero)):
+        return None
+    genero = genero_de_los_dos(original, replace(ctx, destinatario=oyente, destinatario_por_turnos=True))
+    tipo = PROBABLE
+    if genero is None:
+        # «We both hope you win»: con "you", el grupo deja fuera a quien escucha
+        if not _QUIZA_LOS_DOS.search(original) or re.search(r"\byou\b", original, re.IGNORECASE):
+            return None
+        genero, tipo = (HOMBRE if HOMBRE in (h.genero, oyente.genero) else MUJER), REVISAR
+    propuesta = corregir_plural(traducido, genero, "1")
+    if propuesta == traducido:
+        return None
+    correcto = "masculino" if genero == HOMBRE else "femenino"
+    motivo = f"habla {h.etiqueta()} y, por los turnos, se lo dice a {oyente.etiqueta()}: 'nosotros' va en {correcto}"
+    if tipo == PROBABLE and plural_a_medias(propuesta, genero, "1"):
+        return REVISAR, propuesta, motivo + " (la propuesta queda a medias: revísala)"
+    return tipo, propuesta, motivo + ("" if tipo == PROBABLE else " (si el grupo son solo ellos dos)")
+
+
 def _segunda_por_pista(ctx: ContextoLinea, traducido: str, genero_oyente: str) -> tuple[str, str, str] | None:
     """2.ª persona cuando otra traducción del juego (ruso/ucraniano: "ты готов"/"ты готова") dice el sexo de
     quien escucha. Es una pista fuerte, pero de otro traductor: "probable", no automático."""
@@ -339,6 +369,9 @@ def revisar_par(ficha: FichaPersonajes, original: str, traducido: str, info: Inf
                         f"{_motivo(ctx)}: la 2.ª persona tiene el género contrario")
     if turnos is not None:
         return Hallazgo(archivo, turnos[0], nombre, original, traducido, turnos[1], turnos[2])
+    pareja = _plural_por_turnos(ctx, original, traducido, oyente) if oyente is not None else None
+    if pareja is not None:
+        return Hallazgo(archivo, pareja[0], nombre, original, traducido, pareja[1], pareja[2])
     if oyentes is not None:
         r = (_segunda_sin_nombrar(ctx, original, traducido, oyentes, dudosas)
              or _plural_en_escena(ctx, original, traducido, oyentes))

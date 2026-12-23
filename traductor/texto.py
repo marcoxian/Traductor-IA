@@ -17,11 +17,11 @@ from . import acotaciones, modismos
 from .espana import a_espanol_de_espana
 from .narracion import a_tercera
 from .prohibiciones import a_tu
-from .vosotros import TRATO_FORMAL_EN as _TRATO_FORMAL_EN, a_vosotros
+from .vosotros import a_vosotros, trato_formal
 from .gramatica import (arreglar_determinantes, arreglar_tartamudeo, arreglar_tratamiento_vocativo,
                         imperativo_negativo_mal,
                         tartamudeo_como_yo, tiempo_verbal_imposible)
-from .genero import corregir_primera_persona, es_genero_marcado, narracion_en_primera
+from .genero import corregir_primera_persona, es_genero_marcado, narracion_en_primera, plural_segun_ingles
 
 # --------------------------------------------------------------------------- Regex
 # Etiquetas que la traducción DEBE conservar (se comparan con conteo):
@@ -568,7 +568,7 @@ def minuscula_tras_coma(texto: str) -> str:
     return _TRAS_COMA.sub(arreglar, texto)
 
 
-def postprocesar_traduccion(texto: str, original: str = "") -> str:
+def postprocesar_traduccion(texto: str, original: str = "", de_usted: bool = False) -> str:
     """Corrige errores recurrentes del LLM: bucles sin comas, tartamudeos en inglés,
     falsos amigos, calcos estructurales y signos de puntuación desemparejados."""
     if not texto:
@@ -973,7 +973,9 @@ def postprocesar_traduccion(texto: str, original: str = "") -> str:
 
     # 6d. Vocabulario de Latinoamérica que se cambia sin riesgo ("enojado" -> "enfadado", "apúrate" -> "date prisa")
     r = a_espanol_de_espana(r, original)
-    r = a_vosotros(r, original)          # "¿Están listos?" ("you guys") -> "¿Estáis listos?"
+    if not de_usted:                     # quien habla trata de usted (ficha): "ustedes" está bien
+        r = a_vosotros(r, original)      # "¿Están listos?" ("you guys") -> "¿Estáis listos?"
+    r = plural_segun_ingles(r, original)  # "¿Estáis listos?" ("you girls") -> "¿Estáis listas?"
     r = a_tercera(r, original)           # "La observé dormir" ("He watched her sleep") -> "La observó dormir"
     r = a_tu(r, original)                # "No finge que…" ("Don't pretend…") -> "No finjas que…"
     r = arreglar_tartamudeo(original, r)  # "¡H-ola!" ("H-hi!") -> "¡H-hola!"
@@ -1106,7 +1108,7 @@ def corregir_genero_hablante_v21(texto: str, prefijo_v21: str, ficha=None) -> st
     return res
 
 
-def limpiar_respuesta(respuesta: str, original: str = "") -> str:
+def limpiar_respuesta(respuesta: str, original: str = "", de_usted: bool = False) -> str:
     """Quita los restos típicos que añade el LLM (numeración, comillas, ecos del prompt...)."""
     r = respuesta.strip()
     for token in _TOKENS_ESPECIALES:
@@ -1171,7 +1173,7 @@ def limpiar_respuesta(respuesta: str, original: str = "") -> str:
                 r = r[1:-1].strip()
             break
 
-    return postprocesar_traduccion(r, original)
+    return postprocesar_traduccion(r, original, de_usted)
 
 
 # --------------------------------------------------------------------------- Control de calidad
@@ -1536,7 +1538,7 @@ def evaluar_traduccion(original: str, traducido: str) -> list[str]:
     faltan, sobran = numeros_cambiados(original, traducido)
     if faltan or sobran or signos_perdidos(original, traducido):
         problemas.append("numeros")
-    if _USTEDES.search(vis_t) and not _USTEDES.search(vis_o) and not _TRATO_FORMAL_EN.search(vis_o):
+    if _USTEDES.search(vis_t) and not _USTEDES.search(vis_o) and not trato_formal(vis_o):
         problemas.append("ustedes")
     if _APODO_HONESTO.search(vis_t) and not _HONEST_EN.search(vis_o):
         problemas.append("apodo_inventado")

@@ -487,7 +487,8 @@ class OllamaTranslator:
         conocidos, y se guarda con la clave nueva. Si no hay nada, se mira la caché de otro modelo
         (``reaprovechar_cache_de``).
         """
-        cacheado = self._obtener_cacheado_valido(texto, clave)
+        de_usted = ctx is not None and ctx.de_usted
+        cacheado = self._obtener_cacheado_valido(texto, clave, de_usted)
         if cacheado is not None:
             return cacheado
         if ctx is not None:
@@ -505,7 +506,7 @@ class OllamaTranslator:
         clave_antigua = self._clave(texto, terminos, "", huella_antigua)
         if clave_antigua == clave:
             return None
-        antiguo = self._obtener_cacheado_valido(texto, clave_antigua)
+        antiguo = self._obtener_cacheado_valido(texto, clave_antigua, ctx is not None and ctx.de_usted)
         if antiguo is None:
             return None
         corregido = aplicar_concordancia(antiguo, texto, ctx)
@@ -657,7 +658,7 @@ class OllamaTranslator:
     def _tokens_para(texto: str, minimo: int) -> int:
         return max(minimo, int(len(texto) * 1.2) + 40)
 
-    def _afinar_salida(self, original: str, traducido: str) -> str:
+    def _afinar_salida(self, original: str, traducido: str, de_usted: bool = False) -> str:
         """Restaura nombres protegidos, aplica posprocesado, limpia etiquetas inventadas, quita colas en
         inglés pegadas ("ARAÑAConstellation name (optional)") y arregla los artículos de "cofre"/"pecho"
         ("la cofre" -> "el cofre")."""
@@ -665,7 +666,7 @@ class OllamaTranslator:
         unificar = getattr(self.perfil, "unificar_tratamientos", None)
         if unificar is not None:
             limpio = unificar(original, limpio)
-        limpio = postprocesar_traduccion(limpio, original) or original
+        limpio = postprocesar_traduccion(limpio, original, de_usted) or original
         limpio = quitar_etiquetas_inventadas(original, limpio)
         limpio = quitar_cola_pegada(original, limpio)
         return ambiguas.arreglar_articulos(limpio)
@@ -723,13 +724,13 @@ class OllamaTranslator:
         return aceptadas, rechazadas
 
     # ----------------------------------------------------------------- Traducción
-    def _obtener_cacheado_valido(self, texto: str, clave: str) -> str | None:
+    def _obtener_cacheado_valido(self, texto: str, clave: str, de_usted: bool = False) -> str | None:
         cacheado = self.cache.get(clave)
         if cacheado is None:
             return None
         if texto.count("\n") >= 2 and "\n" not in cacheado:
             return None
-        afinado = self._afinar_salida(texto, cacheado)
+        afinado = self._afinar_salida(texto, cacheado, de_usted)
         if tiene_fallo_grave(evaluar_traduccion(texto, afinado)):
             return None
         if self._sentido_mal(texto, afinado):  # p. ej. "apuñale en el cofre" de antes de este arreglo
@@ -826,13 +827,16 @@ class OllamaTranslator:
             if respuesta is None:
                 break
 
-            limpio_nucleo = limpiar_respuesta(respuesta, nucleo) or nucleo
+            de_usted = ctx is not None and ctx.de_usted
+            limpio_nucleo = limpiar_respuesta(respuesta, nucleo, de_usted) or nucleo
             candidato = f"{prefijo_env}{limpio_nucleo}{sufijo_env}" if (prefijo_env or sufijo_env) else limpio_nucleo
-            candidato = self._afinar_salida(texto, candidato)
+            candidato = self._afinar_salida(texto, candidato, de_usted)
             if ctx is not None:
                 candidato = aplicar_concordancia(candidato, texto, ctx)
 
             problemas = evaluar_traduccion(texto, candidato)
+            if de_usted and "ustedes" in problemas:
+                problemas.remove("ustedes")
             perdidos = nombres_perdidos(candidato, nombres_originales, terminos)
             if perdidos:
                 problemas.append("nombre_perdido")
@@ -985,7 +989,7 @@ class OllamaTranslator:
             ]
             final = f"{prefijo_env}{sep_salto.join(lineas_trad)}{sufijo_env}"
 
-        final = self._afinar_salida(text, final)
+        final = self._afinar_salida(text, final, ctx is not None and ctx.de_usted)
         if not tiene_fallo_grave(evaluar_traduccion(text, final)):
             self.cache.set(clave, final)
         return final
@@ -1096,9 +1100,10 @@ class OllamaTranslator:
         finales = []
         ficha = getattr(self.perfil, "personajes", None)
         for original, ctx, (pref, nuc, suf), parte in zip(textos, ctxs, envoltorios, partes):
-            limpio_nuc = limpiar_respuesta(parte, nuc) or nuc
+            de_usted = ctx is not None and ctx.de_usted
+            limpio_nuc = limpiar_respuesta(parte, nuc, de_usted) or nuc
             candidato = f"{pref}{limpio_nuc}{suf}" if (pref or suf) else limpio_nuc
-            final = self._afinar_salida(original, candidato)
+            final = self._afinar_salida(original, candidato, de_usted)
             if ctx is not None:
                 final = aplicar_concordancia(final, original, ctx)
             # Puerta de calidad por elemento del lote: si uno falla (o pierde un personaje que el

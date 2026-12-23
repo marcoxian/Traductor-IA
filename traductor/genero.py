@@ -731,6 +731,33 @@ def corregir_plural(texto: str, genero: str, persona: str) -> str:
     return _fuera_de_comillas(texto, _corregir)
 
 
+# «you girls», «us boys»: el inglés dice de qué son TODOS los del grupo. «guys» vale para cualquiera, no cuenta.
+_CUANTOS_EN = r"(?:(?:two|three|four|five|six|all|both|lovely|pretty|silly|sweet|naughty|little|young|old|lucky|crazy)\s+){0,2}"
+_GRUPO_DICHO_EN = {
+    (p, g): re.compile(
+        # «I'll show you girls who…»: «girls» puede ser lo que se enseña, no a quién
+        rf"(?<!\bgive )(?<!\bshow )(?<!\bsend )(?<!\bfind )(?<!\bbring )(?<!\bget )(?<!\bgets )(?<!\bgot )(?<!\bbuy )"
+        rf"\b{pron}\s+{_CUANTOS_EN}{gente}\b(?!\s+(?:and|or)\b|['’])", re.IGNORECASE)
+    for p, pron in (("1", "(?:we|us)"), ("2", "you"))
+    for g, gente in ((MUJER, "(?:girls|ladies|women|gals)"), (HOMBRE, "(?:boys|men|gentlemen|fellas|lads)"))}
+
+
+def grupo_dicho_en(original: str, persona: str) -> str | None:
+    """Género del grupo si el inglés lo dice («you girls» -> mujer, «us boys» -> hombre). None si no lo dice o
+    dice los dos."""
+    generos = [g for g in (HOMBRE, MUJER) if _GRUPO_DICHO_EN[(persona, g)].search(original or "")]
+    return generos[0] if len(generos) == 1 else None
+
+
+def plural_segun_ingles(texto: str, original: str) -> str:
+    """«¿Estáis listos?» -> «¿Estáis listas?» si el inglés dice «you girls» (y al revés con «you boys»)."""
+    for persona in ("1", "2"):
+        genero = grupo_dicho_en(original, persona)
+        if genero is not None:
+            texto = corregir_plural(texto, genero, persona)
+    return texto
+
+
 def _restos_plural(persona: str, genero: str) -> tuple[re.Pattern, ...]:
     malo = "as" if genero == HOMBRE else "os"     # terminación del género equivocado
     bueno = "os" if genero == HOMBRE else "as"

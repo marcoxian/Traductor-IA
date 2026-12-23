@@ -62,13 +62,14 @@ traductor/
   personajes.py         FichaPersonajes, InfoLinea (lo que el motor sabe de la línea), resolver_linea, concordancia y
                         restaurar_nombres_ficha (nombres con tilde o en español: "Lía" → "Lia", "Pablo" → "Paul")
   genero.py             corrección determinista de género en 1.ª, 2.ª y 3.ª persona (funciones puras) y aviso de
-                        narración en 3.ª persona traducida en 1.ª (narracion_en_primera)
+                        narración en 3.ª persona traducida en 1.ª (narracion_en_primera); plural_segun_ingles: «you girls» → «listas»
   ambiguas.py           palabras con dos sentidos (chest → pecho/cofre, hard → duro/fuerte y no "difícil"),
                         vulgarismos ("come" como orgasmo → correrse)
                         y órganos inventados
   espana.py             vocabulario de Latinoamérica → España (enojado, lindo, apúrate, extrañar, coger sexual)
   vosotros.py           "ustedes están" → "vosotros estáis" si el inglés habla a varios ("you guys", "you two"): cambia
-                        toda la frase (verbos, pronombres, posesivos) o nada; lista cerrada de verbos
+                        toda la frase (verbos, pronombres, posesivos) o nada; lista cerrada de verbos. No se aplica a quien lleva
+                        "trato": "usted" en la ficha (Personaje.trato); trato_formal() separa «you ladies» de «ladies and gentlemen»
   narracion.py          "La observé dormir" → "La observó dormir" si el inglés narra en 3.ª persona ("He watched her…"):
                         verbos, "me", "mi" y "conmigo", o nada (el aviso lo da genero.narracion_en_primera)
   prohibiciones.py      "No finge"/"No pare" → "No finjas"/"No pares" ("Don't…" con "tú"; usa las tablas de vosotros.py)
@@ -140,7 +141,8 @@ columna de hablante → personaje de la ficha y variables `{flag=…}` → nombr
   reaprovechar lo hecho se usa `--solo-genero` (`reaprovechar_cache_de`, `sembrar_traduccion`). Nada que falle la
   puerta de calidad entra en la caché.
 - **Género:** las correcciones son conservadoras (ante la duda, no tocar). La 2.ª persona solo se corrige si se
-  nombra a quien escucha. Si el hablante está en la ficha, manda la ficha sobre `InfoLinea.genero`.
+  nombra a quien escucha. "Nosotros" se corrige por los turnos solo si el inglés deja claro que no hay nadie más («if we
+  were alone»); con "we both" no, porque puede ser otra pareja (la auditoría lo deja en "revisar"). Si el hablante está en la ficha, manda la ficha sobre `InfoLinea.genero`.
 - **Archivos del juego:** conservar byte a byte lo que no cambia, es decir, BOM, CRLF/LF y escapado
   (`xunity.editar_lineas`, `csv_locales.leer_lineas/escribir_lineas`). Nunca reescribir un archivo entero si basta
   con editar líneas.

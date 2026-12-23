@@ -130,7 +130,7 @@ python 1_traducir_juego.py --ruta "D:\Juegos\MiJuego" --solo-genero     # juego 
 | 5 | `5_traducir_nombres_personajes.py` | Unifica los nombres de las cajas de diálogo con `workspace/<juego>/nombres_hablantes.csv` (`ingles;correccion`) y `nombres_propios.txt`. El motor CSV ya usa esa tabla al traducir. |
 | 6 | `6_auditoria_semantica.py` | Corrige falsos amigos (*party* → grupo, *item* → objeto, *save* → guardar…). |
 | 7 | `7_arreglar_partida_rpgmaker.py` | Aplica las correcciones a una partida guardada de RPG Maker (`.rpgsave`) sin empezar de nuevo. |
-| 8 | `8_auditar_genero.py` | Audita y corrige el género de un juego ya traducido: RPG Maker, CSV de idiomas, Ren'Py (`game/tl/<idioma>`, con quién habla en cada línea) y XUnity (también sobre una copia de su archivo). La 2.ª persona que no nombra a quien escucha se marca como `probable` si todos los que están en la escena son del otro género ("¿Estás segura?" a un protagonista hombre), o si los turnos de la conversación dicen a quién se habla y la traducción lo contradice; se aplica solo con `--corregir --segunda`, tras revisar el informe. Lo mismo con el plural de grupo ("vosotros dos" a dos chicas → "vosotras dos"). |
+| 8 | `8_auditar_genero.py` | Audita y corrige el género de un juego ya traducido: RPG Maker, CSV de idiomas, Ren'Py (`game/tl/<idioma>`, con quién habla en cada línea) y XUnity (también sobre una copia de su archivo). La 2.ª persona que no nombra a quien escucha se marca como `probable` si todos los que están en la escena son del otro género ("¿Estás segura?" a un protagonista hombre), o si los turnos de la conversación dicen a quién se habla y la traducción lo contradice; se aplica solo con `--corregir --segunda`, tras revisar el informe. Lo mismo con el plural de grupo ("vosotros dos" a dos chicas → "vosotras dos"; "estamos solas", dicho a un hombre → "solos"). |
 | 9 | `9_evaluar_genero.py` | Banco de pruebas: ¿respeta el modelo el género de quien habla? Condiciones A (sin ficha), B (con pista), C (proceso completo) y D (`--sin-hablante`: sin saber quién habla, como en Unity). Con `--banco`, un banco fijo de frases inventadas por categorías. |
 
 ---
@@ -170,7 +170,9 @@ Maker) y `glosario_adulto.json`.
   Probablemente se dirige al protagonista (hombre).»). Después se corrige la 1.ª persona, la 2.ª cuando se nombra a
   quien escucha y la 3.ª con nombre. El plural de grupo («nosotras», «estáis listos») solo cuando es seguro: si
   habla un hombre, «nosotros» va en masculino; si se nombra a un hombre que escucha, «vosotros» también; y si el
-  inglés dice que el grupo son quien habla y quien escucha («both of us»), va en el género de los dos. También los
+  inglés dice que el grupo son quien habla y quien escucha («both of us»), va en el género de los dos. En Ren'Py, los
+  turnos de la conversación dicen quién escucha: «si estuviéramos solas», dicho a un hombre, pasa a «solos». Y si el
+  inglés dice de qué es el grupo (*you girls*, *you boys*), manda el inglés: «¿estáis listos?» → «¿estáis listas?». También los
   sustantivos de persona tras «ser» que en inglés no tienen género («I'm an expert» → «Soy una experta», «soy su
   socia», «la elegida»). Las reglas son conservadoras: ante la duda, no se toca.
 - **Cifras.** Si la traducción pierde, cambia o inventa un número («Charm+178» → «Encanto+96», «You have:5» →
@@ -183,9 +185,10 @@ Maker) y `glosario_adulto.json`.
   ver…» y «Buen día» como saludo → «Buenos días».
 - **«Vosotros»** (`traductor/vosotros.py`). Si el inglés habla a varios con confianza (*you guys*, *you two*, *both of
   you*, «Guys, …»), «¿Están listos?» → «¿Estáis listos?» y «Siéntense, ustedes dos» → «Sentaos, vosotros dos». Cambia
-  la frase entera (verbos, pronombres y posesivos) o no la toca: la deja igual si hay trato de respeto (*ladies*,
-  *sir*), si otro plural puede hacer la acción (*they*, *my parents*) o si no conoce algún verbo. No sabe si la escena
-  es formal (un recepcionista que dice *you two* pasa a «vosotros»). El «ustedes» que queda se avisa.
+  la frase entera (verbos, pronombres y posesivos) o no la toca: la deja igual si hay trato de respeto (*sir*,
+  *ladies and gentlemen*; *you ladies* es de confianza salvo que lo diga quien atiende), si otro plural puede hacer la acción (*they*, *my parents*) o si no conoce algún verbo. No sabe si la escena
+  es formal: si un personaje trata siempre de usted (un médico, una recepcionista), pon `"trato": "usted"` en su entrada
+  de `personajes.json` y su «ustedes» se respeta. El «ustedes» que queda se avisa.
 - **Narración en 3.ª persona** (`traductor/narracion.py`). Si el narrador cuenta lo que hace él o ella (*He watched her
   sleep*) y el modelo lo pone en 1.ª, «La observé dormir» → «La observó dormir» y «Me senté» → «Se sentó». Cambia la
   frase entera (verbos, «me», «mi», «conmigo») o no la toca: la deja igual si el inglés dice *I*, *me* o *you*, si

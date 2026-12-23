@@ -243,6 +243,10 @@
   {"id": "af-49", "categoria": "pensamientos", "hablante": "Irene", "en": "(Damn, he saw me!) Oh, good morning!", "debe": ["^\\([^()]+\\)", "buenos días"]},
   {"id": "ae-09", "categoria": "modismos", "hablante": "Tomás", "en": "He drank every single drop of the soup.", "debe": ["gota"], "no_debe": ["soltar"]},
     {"id": "tm-02", "categoria": "tartamudeo", "hablante": "Irene", "en": "H-hi there!", "debe": ["h-hola|hola|buenas"], "no_debe": ["espera", "es-ta"]},
-    {"id": "af-50", "categoria": "pensamientos", "hablante": "Gael", "en": "(Oh no, my keys are gone!) Sorry, good evening!", "debe": ["^\\([^()]+\\)", "buenas"]}
+    {"id": "af-50", "categoria": "pensamientos", "hablante": "Gael", "en": "(Oh no, my keys are gone!) Sorry, good evening!", "debe": ["^\\([^()]+\\)", "buenas"]},
+    {"id": "gr-01", "categoria": "tu_usted", "hablante": "Gael", "en": "What are you ladies cooking tonight?", "debe": ["(?:cocináis|preparáis|cocinando|preparando|cocinar|preparar)"], "no_debe": ["\\bustedes\\b", "\\bestán\\b", "\\bcocinan\\b", "\\bvan\\b"]},
+    {"id": "gr-02", "categoria": "tu_usted", "hablante": "Irene", "en": "I bet you boys are tired.", "debe": ["cansados|agotados"], "no_debe": ["cansadas|agotadas", "\\bustedes\\b", "\\bestán\\b"]},
+    {"id": "gr-03", "categoria": "tu_usted", "hablante": "Gael", "en": "Are you girls tired?", "debe": ["cansadas|agotadas"], "no_debe": ["cansados|agotados", "\\bustedes\\b", "\\bestán\\b"]},
+    {"id": "gr-04", "categoria": "tu_usted", "hablante": "Irene", "en": "One of you has to stay here with the dog.", "debe": ["vosotr[oa]s"], "no_debe": ["\\bustedes\\b"]}
  ]
 }

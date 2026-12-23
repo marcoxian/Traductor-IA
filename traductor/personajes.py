@@ -45,7 +45,7 @@ from typing import Iterable, Sequence
 
 from .genero import (DESCONOCIDO, HOMBRE, MUJER, NEUTRO, contradice_genero, convencion_de, corregir_plural,
                      corregir_primera_persona, corregir_segunda_persona, corregir_tercera_persona,
-                     es_genero_marcado, normalizar_genero, personas_con_genero_en)
+                     es_genero_marcado, grupo_dicho_en, normalizar_genero, personas_con_genero_en)
 
 log = logging.getLogger(__name__)
 
@@ -103,8 +103,10 @@ class Personaje:
     confianza: float = 0.0
     evidencia: list[str] = field(default_factory=list)
     confirmado: bool = False
+    trato: str = ""     # "usted": habla siempre de usted (médico, recepcionista): su "ustedes" no pasa a "vosotros"
 
     def __post_init__(self):
+        self.trato = (self.trato or "").strip().lower()
         self.nombre = (self.nombre or "").strip()
         self.genero = normalizar_genero(self.genero)
         rol = (self.rol or "secundario").strip().lower()
@@ -149,6 +151,8 @@ class Personaje:
             d["codigos"] = list(self.codigos)
         if self.descripcion:
             d["descripcion"] = self.descripcion
+        if self.trato:
+            d["trato"] = self.trato
         d["apariciones"] = self.apariciones
         d["menciones"] = self.menciones
         d["confianza"] = round(self.confianza, 2)
@@ -173,6 +177,7 @@ class Personaje:
             confianza=d.get("confianza", 0.0),
             evidencia=list(d.get("evidencia") or []),
             confirmado=d.get("confirmado", False),
+            trato=str(d.get("trato") or ""),
         )
 
 
@@ -643,7 +648,14 @@ class ContextoLinea:
                        if p.genero_conocido and p is not h and p is not d)
         if otros:
             trozos.append("m:" + ",".join(otros))
+        if self.de_usted:
+            trozos.append("t:usted")
         return ";".join(trozos)
+
+    @property
+    def de_usted(self) -> bool:
+        """Quien habla trata siempre de usted (``trato`` en la ficha)."""
+        return self.hablante is not None and self.hablante.trato == "usted" and not self.pensamiento
 
     def etiqueta_historial(self) -> str:
         """Prefijo para el historial de conversación ('Ana: ')."""
@@ -827,6 +839,30 @@ def es_los_dos(original: str) -> bool:
     return bool(_EN_LOS_DOS.search(original or ""))
 
 
+# "Nosotros" = quien habla y quien escucha, sin nadie más. "We both" o "us" a secas no valen sin nombrar a quien
+# escucha: «We both believed you» lo deja fuera.
+_EN_SOLO_LOS_DOS = re.compile(
+    r"\b(?:just|only)\s+(?:the\s+two\s+of\s+us|us\s+two)\b|\bbetween\s+(?:you\s+and\s+me|us\s+two)\b|"
+    r"\byou\s+and\s+(?:I|me)\b(?!\s+and\b)|(?<!\band )\bme\s+and\s+you\b|"
+    r"\b(?:we['’]re|we\s+(?:are|were|weren['’]t|aren['’]t|get|got))\s+(?:finally\s+|all\s+|both\s+)?alone\b|"
+    r"\b(?:chance|time)\s+(?:for\s+us\s+)?to\s+be\s+alone\b", re.IGNORECASE)
+_EN_TERCEROS = re.compile(r"\b(?:he|she|they|him|her|them|his|their|(?-i:[A-Z])\w+\s+and\s+(?:I|me|us))\b", re.IGNORECASE)
+
+
+def genero_de_los_dos(original: str, ctx: ContextoLinea) -> str | None:
+    """Género de "nosotros" si el inglés deja claro que son quien habla y quien escucha («if we were alone»), y a
+    quien escucha se le conoce por los turnos de la conversación. None si puede haber alguien más."""
+    h, d = ctx.hablante, ctx.destinatario
+    if h is None or d is None or d is h or ctx.pensamiento or not ctx.destinatario_por_turnos or ctx.mencionados:
+        return None
+    sin_pareja = re.sub(r"\byou\s+and\s+(?:I|me)\b", "you and", original or "", flags=re.IGNORECASE)
+    if not _EN_SOLO_LOS_DOS.search(original or "") or _EN_TERCEROS.search(sin_pareja):
+        return None
+    if HOMBRE in (h.genero, d.genero):
+        return HOMBRE
+    return MUJER if h.genero == d.genero == MUJER else None
+
+
 def _concordar_plural(texto: str, original: str, ctx: ContextoLinea) -> str:
     """Plural de grupo, solo en los casos seguros (un grupo con un hombre va en masculino):
 
@@ -834,12 +870,13 @@ def _concordar_plural(texto: str, original: str, ctx: ContextoLinea) -> str:
     - Se nombra a un hombre que escucha: "vosotras"/"¿estáis listas?" -> masculino.
     - Se nombra a quien escucha y el inglés dice que el grupo son los dos ("both of us", "you and I"):
       "nosotros" va en el género de la pareja ("Ana, las dos lo sabemos").
+    - Los turnos dicen quién escucha y el inglés, que no hay nadie más ("if we were alone").
     """
     h, d = ctx.hablante, ctx.destinatario
     explicito = d is not None and ctx.destinatario_explicito and d is not h
     if h is not None and h.genero == HOMBRE:
         texto = corregir_plural(texto, HOMBRE, "1")
-    if explicito and d.genero == HOMBRE:
+    if explicito and d.genero == HOMBRE and grupo_dicho_en(original, "2") != MUJER:
         texto = corregir_plural(texto, HOMBRE, "2")
     if explicito and not ctx.pensamiento and _EN_LOS_DOS.search(original or ""):
         if d.genero == HOMBRE:
@@ -847,6 +884,9 @@ def _concordar_plural(texto: str, original: str, ctx: ContextoLinea) -> str:
         elif (h is not None and h.genero == MUJER and d.genero == MUJER
               and HOMBRE not in personas_con_genero_en(original)):
             texto = corregir_plural(texto, MUJER, "1")
+    pareja = genero_de_los_dos(original, ctx)
+    if pareja is not None:
+        texto = corregir_plural(texto, pareja, "1")
     return texto
 
 

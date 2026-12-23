@@ -14,21 +14,29 @@ from __future__ import annotations
 import re
 import unicodedata
 
-__all__ = ["a_vosotros", "habla_a_varios", "TRATO_FORMAL_EN"]
+__all__ = ["a_vosotros", "habla_a_varios", "trato_formal"]
 
 _L = r"[^\W\d_]"
 
 # --------------------------------------------------------------------------- El inglés
-TRATO_FORMAL_EN = re.compile(
-    r"\b(?:ladies|gentlem[ae]n|sirs?|madam|ma['’]?am|mesdames|customers?|guests?|clients?|passengers?|"
+_TRATO_FORMAL_EN = re.compile(
+    r"\b(?:ladies|gentlem[ae]n|sirs?|madam|ma['’]?am|mesdames|"
+    # «I took you for a customer» habla de un cliente, no le trata de usted
+    r"(?<!\ba )(?<!\ban )(?<!\bany )(?<!\bthe )(?<!\bno )(?:customers?|guests?|clients?|passengers?|officers?)|"
     r"majesty|majesties|highness(?:es)?|excellency|lordships?|ladyships?|esteemed|honou?red|distinguished|"
-    r"officers?|señores|señoras)\b",
+    r"señores|señoras)\b",
     re.IGNORECASE)
+# «What are you ladies cooking?» es de confianza, salvo que lo diga quien atiende («What can I get you ladies?»)
+_USTEDES_DAMAS_EN = re.compile(r"\byou\s+((?:two|three|four|five|all|both)\s+)?ladies\b", re.IGNORECASE)
+_SERVICIO_EN = re.compile(
+    r"\b(?:welcome|gentlem[ae]n|may\s+i|(?:can|could|shall|should)\s+(?:i|we)\s+(?:help|get|offer|bring|take|show|do)|"
+    r"(?:help|get|bring|offer|serve|assist)\s+you|follow\s+me|this\s+way|your\s+(?:table|order|room|reservation|stay)|"
+    r"please|right\s+with\s+you)\b", re.IGNORECASE)
 _TRATO_FORMAL_ES = re.compile(r"\b(?:usted|señor(?:es|as)|caballeros|damas|majestad(?:es)?)\b", re.IGNORECASE)
 
 _GRUPO = (
-    r"(?:you\s+guys|you\s+both|(?:both|all|two|each|any|either|neither)\s+of\s+you(?!\s+(?:guys['’]|two['’]))|"
-    r"y['’]all|you\s+(?:girls|boys|lot|people|lovebirds|idiots|kids)|"
+    r"(?:you\s+guys|you\s+both|(?:both|all|two|each|any|either|neither|one|none|some|most|many|half|rest)\s+of\s+you(?!\s+(?:guys['’]|two['’]))|"
+    r"y['’]all|you\s+(?:(?:two|three|four|five|all|both)\s+)?(?:girls|boys|ladies|lot|people|lovebirds|idiots|kids)|"
     # «I didn't know you two weeks ago» no habla a dos
     r"you\s+two(?!\s+(?:\w+\s+)?(?:weeks?|days?|hours?|minutes?|months?|years?|times?|seconds?|things?|more|dollars?|"
     r"options?|choices?|hundred|thousand|million)\b)|"
@@ -53,8 +61,9 @@ _OTRO_PLURAL_EN = re.compile(
     rf"(?:[\w-]+,?\s+){{0,3}}?(?!us\b|this\b|is\b|was\b|has\b|guys\b)(?:\w+s|men|women|children)(?:['’]re|\s+{_AUX})\b|"
     r"\b(?:are|were)\s+(?:the|my|your|our|his|her|these|those|there)\s+(?:\w+\s+)?\w+s\b|"
     r"\bthere\s+(?:are|were)\b|\bhow\s+(?:are|were)\s+(?:things|classes)\b|\bthings\s+(?:are|were)\b|"
-    r"\b(?:was|were|been|be|got|get|being)\s+(?:told|blamed|robbed|fired|invited|asked|given|sent|caught|arrested|spotted)\b|"
-    r"\b[A-Z]\w+\s+and\s+(?:[A-Z]\w+|her|his|the|my|I)\b",
+    r"\b(?:was|were|been|be|got|get|being)\s+(?:told|blamed|robbed|fired|invited|asked|given|sent|caught|arrested|spotted|"
+    r"killed|murdered|shot|stabbed|kidnapped|attacked|stolen)\b|"
+    r"\b(?-i:[A-Z])\w+\s+and\s+(?:(?-i:[A-Z])\w+|her|his|the|my)\b",
     re.IGNORECASE)
 _TODOS_EN = re.compile(r"\b(?:everyone|everybody)\b", re.IGNORECASE)
 _NOMBRE_Y_NOMBRE_EN = re.compile(r"\b[A-Z][a-z]+\s+and\s+(?:[A-Z][a-z]+|I)\b")
@@ -67,10 +76,18 @@ _MUTUO_EN = re.compile(r"\beach\s+others?(?:['’]s?)?|\b(?:it|that|what|here|th
 _CODIGOS = re.compile(r"\{[^{}]*\}|<[^<>]*>|\\[A-Za-z]+(?:\[[^\]]*\]|<[^>]*>)|\\[.!|^$><]")
 
 
+def trato_formal(original: str) -> bool:
+    """True si el inglés trata con respeto a quien escucha («sir», «ladies and gentlemen»)."""
+    original = original or ""
+    if not _SERVICIO_EN.search(original):
+        original = _USTEDES_DAMAS_EN.sub("you girls", original)
+    return bool(_TRATO_FORMAL_EN.search(original))
+
+
 def habla_a_varios(original: str) -> bool:
     """True si el inglés habla claramente a más de una persona, con confianza."""
     original = _CODIGOS.sub("", original or "")
-    if not original or TRATO_FORMAL_EN.search(original):
+    if not original or trato_formal(original):
         return False
     return bool(_GRUPO_EN.search(original) or _VOCATIVO_EN.search(original))
 
@@ -328,6 +345,12 @@ _DURACION = re.compile(r"(?:son|serán|serían) (?:solo |sólo )?(?:unos|unas|do
                        r"(?:segundos|minutos|horas|días|semanas|meses|años)\b")
 _SIN_OS = re.compile(r"\b(?:miren|mira|mirad)\s+a\s+(?:ustedes|vosotr[oa]s)\b|"
                      r"\b(?:la|lo)\s+\w+ó\s+a\s+(?:ustedes|los\s+dos|las\s+dos)\b", re.IGNORECASE)
+# El verbo en plural es de otros: «los ruidos que vienen», «os mataron»; «su afecto hacia ti» no es de varios
+_ES_DE_OTROS = re.compile(
+    r"\b(?:los|las|sus|unos|unas|esos|esas|estos|estas)\s+(?!dos\b|tres\b|chic[oa]s\b)\w+s\s+que\s+(?:viene|venía|sale|salía|llega|llegaba|suena|sonaba|aparece|existe|ocurre)n\b|"
+    r"\bos\s+\w+n\b|\bsu\s+\w+\s+hac[ií]a\s+ti\b|\bUds?\b", re.IGNORECASE)
+# «no puedo obligarlos», «que las embarace»: el inglés no nombra a otros, así que eran ellos y no se ha sabido cambiar
+_LOS_SUELTO = re.compile(r"\w[aeiáéí]rl[oa]s\b|\bque\s+l[oa]s\s+(?!dos\b|tres\b|cuatro\b|que\b)\w*[aeoé]\b", re.IGNORECASE)
 
 
 class _Duda(Exception):
@@ -603,6 +626,8 @@ def _convertir(traduccion: str, original: str) -> str:
         raise _Duda("ellos")
     if _SIN_OS.search(traduccion):
         raise _Duda("«mirad a vosotros», «la grabó a ustedes»: haría falta rehacer la frase")
+    if _ES_DE_OTROS.search(traduccion):
+        raise _Duda("el plural es de otros")
     for k, w in enumerate(f.b):
         if f.verbo(k) or f.pegada(k):
             continue
@@ -619,6 +644,8 @@ def _convertir(traduccion: str, original: str) -> str:
     for k, nueva in f.nuevo.items():
         f.t[f.p[k]] = nueva
     res = "".join(f.t)
+    if _LOS_SUELTO.search(res):
+        raise _Duda("queda un «los/las» que era de ustedes")
     # «los dos de vosotros» (calco de «the two of you») -> «vosotros dos»; «ambos vosotros» -> «los dos»
     res = re.sub(r"\b(?:los|las)\s+dos\s+de\s+(vosotr[oa]s)\b", lambda m: _como(m.group(0), m.group(1) + " dos"), res,
                  flags=re.IGNORECASE)
