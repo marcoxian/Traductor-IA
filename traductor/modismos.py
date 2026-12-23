@@ -211,7 +211,7 @@ MODISMOS: tuple[Modismo, ...] = (
     Modismo("what was that about", _re(r"\bwhat\s+was\s+that\s+(?:all\s+)?about\b"),
             "¿a qué ha venido eso?, ¿y eso?", mal=_re(r"\bse\s+trataba\s+eso\b|\bde\s+qu[eé]\s+se\s+trataba\b")),
     Modismo("break a leg", _re(r"\bbreak\s+a\s+leg\b"), "mucha suerte",
-            mal=_re(r"\bromp\w*\s+(?:una|la)\s+pierna\b")),
+            mal=_re(r"\bromp\w*\s+(?:una|la)\s+pierna\b"), pista=True),
     Modismo("screw it", _re(r"\bscrew\s+(?:it|that|this)\b"), "a la mierda, que le den",
             mal=_re(r"\batornill\w*|\btornillo")),
     Modismo("I'm screwed", _re(r"\b(?:I['’]m|we['’]re|you['’]re|he['’]s|she['’]s|they['’]re|so|totally|completely)\s+screwed\b"),
@@ -547,9 +547,25 @@ def _arreglar_acotaciones(original: str, r: str) -> str:
     return r
 
 
+# "Break a leg" -> "Rómpete una pierna" / "Que te rompas una pierna": es "mucha suerte"
+_BREAK_A_LEG = next(m for m in MODISMOS if m.clave == "break a leg")
+_ROMPE_PIERNA = re.compile(r"\b(?:(?:que\s+)?te\s+romp[ae]s|r[oó]mpete|rompe(?:os)?|romp[eé]os)\s+(?:una|la)\s+pierna\b",
+                           re.IGNORECASE)
+# "Fuck me right now" -> "Fóllate" / "Fóllateme" (manda al otro a follarse): es "fóllame". "Fóllate a Ana" no se
+# toca, ni nada si el inglés también dice "fuck you(rself)".
+_FUCK_ME_EN = _re(r"\bfu+ck\s+me+\b")
+_FUCK_TU_EN = _re(r"\bfuck\w*\s+(?:you\b|your\s?sel(?:f|ves))")
+_FOLLATE = re.compile(r"\b(?:f[oó]ll[ae]te(?:me)?|c[oó]geme)\b(?!\s+a\b)", re.IGNORECASE)
+
+
 def _arreglar_calcos(original: str, r: str) -> str:
     """Calcos de conversación con arreglo seguro (cada uno solo si el inglés dice la frase hecha)."""
     r = _frase_entera(original, r)
+    if _BREAK_A_LEG.patron.search(original):
+        r = _ROMPE_PIERNA.sub(lambda m: _como(m.group(0), "que tengas mucha suerte" if m.group(0).lower().startswith(
+            ("que", "te")) else "mucha suerte"), r)
+    if _FUCK_ME_EN.search(original) and not _FUCK_TU_EN.search(original):
+        r = _cambiar(_FOLLATE, "fóllame", r)
     if _FUCK_YES.patron.search(original):
         r = _cambiar(_SI_MIERDA, "joder, sí", r)
     if re.search(r"\bfuck\W+my\W+life\b", original, _I):
@@ -654,7 +670,8 @@ def arreglar(original: str, traduccion: str) -> str:
       "medio raro" -> "poco hecho", "No puedo esperar por verte" -> "Estoy deseando verte", "Bueno chica" ->
       "Buena chica"; y frases enteras: "Got it." "Lo tengo." -> "Entendido.", "Nope." "Paso." -> "No.",
       "You think so?" "¿Crees que sí?" -> "¿Tú crees?", "Well?" "¿Bien?" -> "¿Y bien?", "Deal!" "¡Trato!" ->
-      "¡Trato hecho!", "Uh-huh." "Mm-mm." -> "Ajá.".
+      "¡Trato hecho!", "Uh-huh." "Mm-mm." -> "Ajá.", "Rómpete una pierna" ("Break a leg") -> "Mucha suerte",
+      "Fóllate" ("Fuck me") -> "Fóllame".
     - Acotaciones de sonido (``_arreglar_acotaciones``): "*gasps*" "*asfixia*" -> "*ahoga un grito*", "*gulp*"
       "*guloso*" -> "*traga saliva*", "*yawns*" -> "*bosteza*", "*whimper*" -> "*gimotea*", "*moans*" -> "*gime*".
     """

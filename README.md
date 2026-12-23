@@ -225,7 +225,8 @@ Maker) y `glosario_adulto.json`.
   «medio raro» → «poco hecho», «No puedo esperar por verte» → «Estoy deseando verte», «¡Sí mierda!» → «¡Joder, sí!»,
   «mis labios están sellados» → «seré una tumba», «Bueno chica» → «Buena chica». Y frases enteras: «Got it.» →
   «Entendido.», «Nope.» → «No.» (no «Paso.»), «You think so?» → «¿Tú crees?», «Well?» → «¿Y bien?», «Deal!» →
-  «¡Trato hecho!», «Uh-huh.» → «Ajá.» (no «Mm-mm.»).
+  «¡Trato hecho!», «Uh-huh.» → «Ajá.» (no «Mm-mm.»). También «Rómpete una pierna» (*Break a leg*) → «Mucha suerte»
+  y «Fóllate» (*Fuck me*) → «Fóllame».
   Acotaciones de sonido entre asteriscos: «*gulp*» → «*traga
   saliva*», «*yawns*» → «*bosteza*», «*whimper*» → «*gimotea*», «*moans*» → «*gime*»; solo si la traducción es una
   de las malas conocidas. Las de un solo sentido se escriben siempre igual («*groan*» → «*gruñe*», «*loud moan*»

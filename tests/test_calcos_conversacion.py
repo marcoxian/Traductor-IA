@@ -288,5 +288,33 @@ class TiempoVerbal(unittest.TestCase):
                                                           "Mírame mientras me besarás."))
 
 
+class FrasesImposibles(unittest.TestCase):
+    def test_fuck_me_y_break_a_leg(self):
+        casos = [
+            ("Fuck me right now.", "Fóllate de una vez.", "Fóllame de una vez."),
+            ("Fuck me right now.", "Fóllateme ahora mismo.", "Fóllame ahora mismo."),
+            ("FUCK ME!", "¡FÓLLATE!", "¡FÓLLAME!"),
+            ("Break a leg tonight!", "¡Rómpete una pierna esta noche!", "¡Mucha suerte esta noche!"),
+            ("Break a leg!", "¡Que te rompas una pierna!", "¡Que tengas mucha suerte!"),
+        ]
+        for original, mala, buena in casos:
+            with self.subTest(original=original, mala=mala):
+                self.assertEqual(modismos.arreglar(original, mala), buena)
+
+    def test_no_toca(self):
+        casos = [
+            ("Go fuck yourself and fuck me later.", "Fóllate y luego a mí."),
+            ("Fuck me, go fuck Nora.", "Joder, fóllate a Nora."),
+            ("Fuck Nora.", "Fóllate a Nora."),
+            ("Don't break your leg.", "No te rompas una pierna."),
+        ]
+        for original, buena in casos:
+            with self.subTest(original=original):
+                self.assertEqual(modismos.arreglar(original, buena), buena)
+
+    def test_break_a_leg_lleva_pista(self):
+        self.assertIn(("break a leg", "mucha suerte"), modismos.terminos("Break a leg tonight!"))
+
+
 if __name__ == "__main__":
     unittest.main()
