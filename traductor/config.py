@@ -37,7 +37,7 @@ from pathlib import Path
 # se importa SIEMPRE dentro de las funciones.
 from . import ambiguas, modismos  # solo usan la biblioteca estándar: no hay ciclo
 from .genero import DESCONOCIDO
-from .personajes import ARCHIVO_PERSONAJES, FichaPersonajes, Personaje
+from .personajes import ARCHIVO_PERSONAJES, FichaPersonajes, Personaje, restaurar_nombres_ficha
 
 log = logging.getLogger(__name__)
 
@@ -467,11 +467,17 @@ class Perfil:
         """Si el original contiene un nombre protegido y la traducción lo ha perdido, lo restaura.
 
         Nunca cambia una palabra que está tal cual en el original: si la regla de un nombre incluye el de otro
-        personaje parecido ("Lucinda" con "Lucía"), "Lucía lo salvó" no se convierte en "Lucinda lo salvó"."""
+        personaje parecido ("Lucinda" con "Lucía"), "Lucía lo salvó" no se convierte en "Lucinda lo salvó".
+
+        Los personajes de la ficha no necesitan regla: "Lía" vuelve a "Lia" y "Pablo" a "Paul", salvo que el glosario
+        pida esa forma (``restaurar_nombres_ficha``)."""
         for nombre, patron in self._patrones_nombres:
             if (nombre in origen or patron.search(origen)) and nombre not in traducido:
                 traducido = patron.sub(lambda m, n=nombre: m.group(0) if m.group(0) in origen else n, traducido)
-        return traducido
+        if self.personajes is None:
+            return traducido
+        return restaurar_nombres_ficha(self.personajes, origen, traducido,
+                                       (*self.glosario.values(), *self.glosario_bd.values()))
 
     def unificar_tratamientos(self, origen: str, traducido: str) -> str:
         """Términos del glosario con tratamiento ("Mrs. Baker" = "señora Panadera"): las variantes que escribe el

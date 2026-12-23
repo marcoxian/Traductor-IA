@@ -682,6 +682,59 @@ def nombres_inventados(ficha: "FichaPersonajes | None", original: str, traduccio
     return inventados
 
 
+# Nombres ingleses que el modelo pasa al español. Solo nombres que no son también palabras corrientes ("Amber" ->
+# "Ámbar" va en nombres_protegidos.json).
+_NOMBRES_ESPANOLIZADOS = {
+    "alice": ("alicia",), "andrew": ("andrés",), "anne": ("ana",), "anthony": ("antonio",), "catherine": ("catalina",),
+    "charles": ("carlos",), "elizabeth": ("isabel",), "ellen": ("elena",), "emily": ("emilia",),
+    "george": ("jorge",), "helen": ("elena",), "henry": ("enrique",),
+    "james": ("jaime", "santiago"), "john": ("juan",), "joseph": ("josé",), "lucy": ("lucía",), "luke": ("lucas",),
+    "mark": ("marcos", "marco"), "martha": ("marta",), "mary": ("maría",), "matthew": ("mateo",),
+    "michael": ("miguel",), "monika": ("mónica",), "paul": ("pablo",), "peter": ("pedro",), "philip": ("felipe",),
+    "rachel": ("raquel",), "raphael": ("rafael",), "sophie": ("sofía",), "stephen": ("esteban",),
+    "susan": ("susana",), "theresa": ("teresa",), "william": ("guillermo",),
+}
+_PALABRA = re.compile(r"[^\W\d_]+")
+_SIN_TILDE = str.maketrans("áéíóúàèìòùÁÉÍÓÚÀÈÌÒÙ", "aeiouaeiouAEIOUAEIOU")
+
+
+def restaurar_nombres_ficha(ficha: "FichaPersonajes | None", original: str, traduccion: str,
+                            intocables: Iterable[str] = ()) -> str:
+    """Devuelve a su forma los nombres de la ficha que salen con tilde ("Lia" -> "Lía") o en español ("Paul" ->
+    "Pablo").
+
+    Conservador: el nombre tiene que estar en el inglés, con mayúscula, y haberse perdido en la traducción; la forma
+    cambiada lleva mayúscula ("ella lo lía" no se toca), no está en el inglés, no es otro personaje de la ficha y no sale
+    más veces que el nombre en el inglés. ``intocables``: traducciones del glosario; lo que haya en ellas se respeta
+    ("Lia" = "Lía" a propósito)."""
+    if ficha is None or not original or not traduccion:
+        return traduccion
+    en_original = [w for w in _PALABRA.findall(original) if len(w) >= 3 and w[0].isupper()]
+    en_traduccion = _PALABRA.findall(traduccion)
+    presentes = {w.casefold() for w in en_traduccion}
+    fijadas: set[str] | None = None
+    for nombre in dict.fromkeys(en_original):
+        clave = nombre.casefold()
+        if clave in presentes or ficha.buscar(nombre) is None:
+            continue
+        espanolas = _NOMBRES_ESPANOLIZADOS.get(clave, ())
+        sin_tilde = clave.translate(_SIN_TILDE)
+        malas = [w for w in en_traduccion if w[0].isupper()
+                 and (w.casefold() in espanolas or w.casefold().translate(_SIN_TILDE) == sin_tilde)]
+        if not malas or len(malas) > sum(w.casefold() == clave for w in en_original):
+            continue
+        if fijadas is None:
+            fijadas = {w.casefold() for t in intocables for w in _PALABRA.findall(t)}
+        for mala in set(malas):
+            otro = ficha.buscar(mala)
+            if mala in en_original or mala.casefold() in fijadas or (
+                    otro is not None and otro is not ficha.buscar(nombre)):
+                continue
+            bueno = nombre.upper() if mala.isupper() else nombre.capitalize() if nombre.isupper() else nombre
+            traduccion = re.sub(rf"(?<![^\W\d_]){re.escape(mala)}(?![^\W\d_])", bueno, traduccion)
+    return traduccion
+
+
 def resolver_linea(ficha: FichaPersonajes | None, texto: str, info: InfoLinea | None = None) -> ContextoLinea:
     """Averigua hablante, destinatario y personajes mencionados de una línea (texto ORIGINAL)."""
     if ficha is None or not ficha.personajes:

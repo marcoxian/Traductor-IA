@@ -191,7 +191,8 @@ Maker) y `glosario_adulto.json`.
 - **Coletillas pegadas.** Quita restos en inglés pegados al final de la traducción que algunos corpus de
   entrenamiento enseñan («ESTRELLAConstellation name (optional)»).
 - **Nombres.** Restaura los nombres protegidos que el modelo deforma, sin pisar nunca un nombre que esté tal cual en
-  el original.
+  el original. Los personajes de la ficha no necesitan regla: si salen con tilde («Lia» → «Lía») o en español
+  («Paul» → «Pablo»), vuelven a su forma, salvo que el glosario pida la otra.
 - **Ecos de la autocorrección.** Si el modelo repite la entrada de la corrección con otra etiqueta («Borrado a
   corregir:», «Corrección sugerida:», «El texto original es:…»), se queda solo la frase buena. Una traducción con
   saltos de línea que el original no tiene se rechaza y se reintenta.

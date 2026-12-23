@@ -59,7 +59,8 @@ traductor/
   ollama.py             OllamaTranslator: prompt, caché por modelo, puerta de calidad, reintentos y autocorrección
   prompts.py            INSTRUCCION y PLANTILLA: las MISMAS en entrenamiento y en inferencia
   texto.py              limpieza de respuestas, etiquetas y códigos del juego, evaluar_traduccion() y gravedad()
-  personajes.py         FichaPersonajes, InfoLinea (lo que el motor sabe de la línea), resolver_linea, concordancia
+  personajes.py         FichaPersonajes, InfoLinea (lo que el motor sabe de la línea), resolver_linea, concordancia y
+                        restaurar_nombres_ficha (nombres con tilde o en español: "Lía" → "Lia", "Pablo" → "Paul")
   genero.py             corrección determinista de género en 1.ª, 2.ª y 3.ª persona (funciones puras) y aviso de
                         narración en 3.ª persona traducida en 1.ª (narracion_en_primera)
   ambiguas.py           palabras con dos sentidos (chest → pecho/cofre, hard → duro/fuerte y no "difícil"),
