@@ -240,6 +240,20 @@ class TestOyentesPorTurnos(unittest.TestCase):
         info = pend["Hi. Are you ready?"].info(oyentes.get(pend["Hi. Are you ready?"].linea))
         self.assertEqual((info.codigo, info.oyente), ("renpy:p", "renpy:t"))
 
+    def test_es_narrador_y_confirmado(self):
+        self.assertTrue(Personaje("Narrador").es_narrador)
+        self.assertFalse(Personaje("Irene", "mujer").es_narrador)
+        self.assertIs(Personaje("Irene", confirmado=1).confirmado, True)
+
+    def test_el_narrador_de_la_ficha_no_es_un_turno(self):
+        lineas = "".join(f'translate Spanish s{i}:\n\n    # {v} "{t}"\n    {v} "{t}"\n\n' for i, (v, t) in enumerate(
+            [("t", "Come."), ("n", "She waits."), ("p", "Are you ready?"), ("n", "A pause."), ("t", "Yes.")]))
+        lineas = lineas.splitlines(keepends=True)
+        ficha = FichaPersonajes([Personaje("Narrador", codigos=["renpy:n"]), Personaje("Paula", "mujer", codigos=["renpy:p"])])
+        linea = next(p.linea for p in leer_cadenas(lineas) if p.quien == "p")
+        self.assertEqual(oyentes_del_archivo(lineas)[linea], "renpy:n")
+        self.assertEqual(oyentes_del_archivo(lineas, None, ficha), {linea: "renpy:t"})
+
 
 class TestTraductorReintenta(unittest.TestCase):
     def _traductor(self, respuestas, perfil: Perfil | None = None) -> OllamaTranslator:

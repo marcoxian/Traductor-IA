@@ -26,7 +26,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from ..ollama import OllamaTranslator
-from ..personajes import InfoLinea, oyentes_por_turnos
+from ..personajes import FichaPersonajes, InfoLinea, oyentes_por_turnos
 from .. import acotaciones, ambiguas
 from ..texto import quitar_corchetes_de_mas, reinsertar_saltos, tiene_texto_visible
 from .rpgmaker import traductor_acepta_info
@@ -118,11 +118,18 @@ class Pendiente:
         return None if self.quien in _NARRADOR else f"renpy:{self.quien}"
 
 
-def oyentes_del_archivo(lineas: list[str], idioma: str | None = None) -> dict[int, str]:
+def oyentes_del_archivo(lineas: list[str], idioma: str | None = None,
+                        ficha: FichaPersonajes | None = None) -> dict[int, str]:
     """Línea física -> a quién habla probablemente, por los turnos de TODO el archivo (también las líneas
-    ya traducidas: la conversación es la misma)."""
+    ya traducidas: la conversación es la misma). Con ``ficha``, el narrador que el juego define como un
+    personaje más no cuenta como turno."""
     dialogos = [p for p in leer_cadenas(lineas, idioma) if not p.es_cadena]
-    oyentes = oyentes_por_turnos([p.id_hablante for p in dialogos])
+
+    def turno(quien: str | None) -> str | None:
+        p = (ficha.buscar(quien) or ficha.por_codigo(quien)) if ficha is not None and quien else None
+        return None if p is not None and p.es_narrador else quien
+
+    oyentes = oyentes_por_turnos([turno(p.id_hablante) for p in dialogos])
     return {p.linea: o for p, o in zip(dialogos, oyentes) if o is not None}
 
 
@@ -289,7 +296,8 @@ class InyectorRenPy:
         if not copia.exists():
             shutil.copy2(ruta, copia)
         acepta_info = traductor_acepta_info(self.translator)
-        oyentes = oyentes_del_archivo(lineas, idioma) if acepta_info else {}
+        ficha = getattr(getattr(self.translator, "perfil", None), "personajes", None)
+        oyentes = oyentes_del_archivo(lineas, idioma, ficha) if acepta_info else {}
         escenas = escenas_del_archivo(lineas, idioma)
         escritas = 0
         for inicio in range(0, len(pendientes), self.tam_bloque):

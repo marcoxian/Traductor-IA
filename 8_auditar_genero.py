@@ -9,6 +9,7 @@ propone (o aplica con ``--corregir``) la concordancia correcta:
     los que pueden estar escuchando son del mismo género y la traducción usa el contrario, es un fallo
     "probable" (Laura a solas con un protagonista hombre: "¿Estás segura?" -> "seguro"). Solo se
     aplica con ``--segunda``; si cerca hay alguien del género de la traducción, no se señala.
+    Si los turnos de la conversación (A-B-A) dicen a quién se habla, manda ese oyente.
   - 3.ª persona y títulos con nombre: "Ana está cansado", "mi amigo Ana".
   - Pensamientos "(...)" sin hablante -> son del protagonista.
 
@@ -47,7 +48,7 @@ from traductor.genero import (HOMBRE, MUJER, contradice_genero, corregir_plural,
 from traductor.motores import renpy
 from traductor.motores.rpgmaker import InyectorRPGMaker
 from traductor.personajes import (ContextoLinea, FichaPersonajes, InfoLinea, Personaje, aplicar_concordancia,
-                                  es_los_dos, resolver_linea, ruta_ficha)
+                                  es_los_dos, oyentes_por_turnos, resolver_linea, ruta_ficha)
 from traductor.registro import configurar_logging
 from traductor.texto import PATRON_NOMBRE_HABLANTE, PATRON_PREFIJO
 from traductor.unity_dialogos import TablaHablantes, ruta_tabla
@@ -102,11 +103,11 @@ def _motivo(ctx) -> str:
 
 def hablantes_cerca(contextos: list[ContextoLinea], i: int, ventana: int = VENTANA_OYENTES) -> list[Personaje]:
     """Quienes hablan en las ``ventana`` frases de antes y de después de la ``i`` (sin repetir y sin
-    contar los pensamientos): son los que están en la escena y pueden estar escuchando."""
+    contar los pensamientos ni al narrador): son los que están en la escena y pueden estar escuchando."""
     vistos: list[Personaje] = []
     for j in range(max(0, i - ventana), min(len(contextos), i + ventana + 1)):
         c = contextos[j]
-        if j == i or c.hablante is None or c.pensamiento:
+        if j == i or c.hablante is None or c.pensamiento or c.hablante.es_narrador:
             continue
         if all(p.nombre != c.hablante.nombre for p in vistos):
             vistos.append(c.hablante)
@@ -168,6 +169,52 @@ def _segunda_sin_nombrar(ctx: ContextoLinea, original: str, traducido: str, oyen
     return (PROBABLE if seguro and propuesta else REVISAR), propuesta, motivo
 
 
+def _personaje_oyente(ficha: FichaPersonajes, oyente: str | None) -> Personaje | None:
+    """Personaje de la ficha para un oyente sacado de los turnos (código 'renpy:x' o nombre)."""
+    return (ficha.buscar(oyente) or ficha.por_codigo(oyente)) if oyente else None
+
+
+def oyentes_de_lineas(ficha: FichaPersonajes, infos: list[InfoLinea | None],
+                      contextos: list[ContextoLinea]) -> list[Personaje | None]:
+    """A quién habla probablemente cada línea, por los turnos (A-B-A). Los pensamientos no son un turno."""
+    def turno(info: InfoLinea | None, c: ContextoLinea) -> str | None:
+        if info is None or c.pensamiento:
+            return None
+        if c.hablante is None:
+            return info.hablante or info.codigo
+        return None if c.hablante.es_narrador else c.hablante.nombre
+
+    turnos = oyentes_por_turnos([turno(info, c) for info, c in zip(infos, contextos)])
+    return [_personaje_oyente(ficha, o) for o in turnos]
+
+
+def _segunda_por_turnos(ctx: ContextoLinea, original: str, traducido: str, oyente: Personaje,
+                        cerca: list[Personaje]) -> tuple[str, str, str] | None:
+    """2.ª persona que contradice a quien escucha según los turnos de la conversación (``oyente``).
+
+    "probable" si en la escena no hay nadie más del género que usa la traducción; si lo hay (o no se sabe el
+    de alguien), la frase podría ir para esa persona: se propone la corrección, pero hay que revisarla."""
+    h = ctx.hablante
+    if (ctx.pensamiento or ctx.destinatario_explicito or not es_genero_marcado(oyente.genero)
+            or (h is not None and h.nombre == oyente.nombre)
+            or any(p.nombre == oyente.nombre for p in ctx.mencionados)):  # "Ana está cansada": no se lo dice a Ana
+        return None
+    forma = _forma_segunda(traducido)
+    if forma is None or forma == oyente.genero or forma in personas_con_genero_en(original):
+        return None
+    propuesta = corregir_segunda_persona(traducido, oyente.genero)
+    correcto = "masculino" if oyente.genero == HOMBRE else "femenino"
+    quien = h.etiqueta() if h is not None else "alguien sin ficha"
+    motivo = f"habla {quien} y, por los turnos, se lo dice a {oyente.etiqueta()}: la 2.ª persona va en {correcto}"
+    if propuesta == traducido or _forma_segunda(propuesta) == forma:
+        return REVISAR, "", motivo + " (no se sabe corregir entera)"
+    otros = [p for p in cerca if p.nombre != oyente.nombre and (h is None or p.nombre != h.nombre)
+             and (p.genero == forma or not es_genero_marcado(p.genero))]
+    if otros:
+        return REVISAR, propuesta, motivo + f" (cerca también habla {', '.join(p.etiqueta() for p in otros[:3])})"
+    return PROBABLE, propuesta, motivo
+
+
 def _plural_en_escena(ctx: ContextoLinea, original: str, traducido: str,
                       oyentes: list[Personaje]) -> tuple[str, str, str] | None:
     """Plural de grupo ("nosotras", "¿estáis listos?") según quién está en la escena.
@@ -177,7 +224,7 @@ def _plural_en_escena(ctx: ContextoLinea, original: str, traducido: str,
     traducción usa el contrario. Si el inglés ya dice el género ("you girls"), no se toca.
     """
     h = ctx.hablante
-    if h is None or ctx.pensamiento:
+    if h is None or ctx.pensamiento or h.es_narrador:  # el "vosotros" del narrador incluye al protagonista
         return None
     marcas = marcas_plural(traducido)
     if not marcas:
@@ -233,7 +280,8 @@ def _segunda_por_pista(ctx: ContextoLinea, traducido: str, genero_oyente: str) -
 
 def revisar_par(ficha: FichaPersonajes, original: str, traducido: str, info: InfoLinea | None,
                 archivo: str, dudosas: bool = False, ctx: ContextoLinea | None = None,
-                oyentes: list[Personaje] | None = None, genero_oyente: str | None = None) -> Hallazgo | None:
+                oyentes: list[Personaje] | None = None, genero_oyente: str | None = None,
+                oyente: Personaje | None = None) -> Hallazgo | None:
     """Compara una línea original con su traducción. None si no hay nada que señalar.
 
     Con ``dudosas`` también señala (para revisar a mano, sin corregir) las líneas SIN hablante
@@ -241,6 +289,7 @@ def revisar_par(ficha: FichaPersonajes, original: str, traducido: str, info: Inf
     ``ctx``: la línea ya resuelta (si no, se resuelve aquí). ``oyentes``: quienes hablan cerca
     (``hablantes_cerca``); sin ellos no se revisa la 2.ª persona que no nombra a quien escucha.
     ``genero_oyente``: sexo de quien escucha según otra traducción del juego (``PistasTablas``).
+    ``oyente``: a quién se habla según los turnos de la conversación (``oyentes_por_turnos``).
     """
     if not traducido or traducido == original:
         return None
@@ -250,6 +299,10 @@ def revisar_par(ficha: FichaPersonajes, original: str, traducido: str, info: Inf
     nombre = ctx.hablante.nombre if ctx.hablante is not None else ""
     if pista is not None and (ctx.hablante is None or ctx.vacio):
         return Hallazgo(archivo, pista[0], nombre, original, traducido, pista[1], pista[2])
+    turnos = _segunda_por_turnos(ctx, original, traducido, oyente, oyentes or []) if oyente is not None else None
+    if turnos is not None and ctx.hablante is None:
+        return Hallazgo(archivo, turnos[0], (info.hablante or info.codigo or "") if info else "",
+                        original, traducido, turnos[1], turnos[2])
     if ctx.hablante is None and oyentes is not None:
         # Quien habla no está en la ficha ("NPC", "Clerk"...) o es un texto sin hablante: en 2.ª persona
         # casi siempre va para el protagonista, pero solo es "probable" si nadie más en la escena encaja.
@@ -284,6 +337,8 @@ def revisar_par(ficha: FichaPersonajes, original: str, traducido: str, info: Inf
     if d is not None and ctx.destinatario_explicito and d.genero_conocido and contradice_genero(traducido, "2", d.genero):
         return Hallazgo(archivo, REVISAR, nombre, original, traducido, "",
                         f"{_motivo(ctx)}: la 2.ª persona tiene el género contrario")
+    if turnos is not None:
+        return Hallazgo(archivo, turnos[0], nombre, original, traducido, turnos[1], turnos[2])
     if oyentes is not None:
         r = (_segunda_sin_nombrar(ctx, original, traducido, oyentes, dudosas)
              or _plural_en_escena(ctx, original, traducido, oyentes))
@@ -295,11 +350,12 @@ def revisar_par(ficha: FichaPersonajes, original: str, traducido: str, info: Inf
 def revisar_linea(ficha: FichaPersonajes, original: str, traducido: str, info: InfoLinea | None,
                   archivo: str, dudosas: bool = False, perfil_nombres=None,
                   contexto: str = "", ctx: ContextoLinea | None = None,
-                  oyentes: list[Personaje] | None = None, genero_oyente: str | None = None) -> list[Hallazgo]:
+                  oyentes: list[Personaje] | None = None, genero_oyente: str | None = None,
+                  oyente: Personaje | None = None) -> list[Hallazgo]:
     """``revisar_par`` y, con ``perfil_nombres`` (un ``config.Perfil``), también restaura los nombres
     protegidos que la traducción perdió ("Jasmine" traducido como "Jazmín"). 0, 1 o 2 hallazgos:
     si la línea es dudosa de género Y tiene un nombre que restaurar, salen los dos."""
-    h = revisar_par(ficha, original, traducido, info, archivo, dudosas, ctx, oyentes, genero_oyente)
+    h = revisar_par(ficha, original, traducido, info, archivo, dudosas, ctx, oyentes, genero_oyente, oyente)
     hallazgos = [h] if h is not None else []
     if perfil_nombres is not None and traducido and traducido != original:
         base = h.propuesta if h is not None and h.tipo in (CORREGIBLE, PROBABLE) else traducido
@@ -383,11 +439,12 @@ def auditar_rpgmaker(ruta_juego: Path, ficha: FichaPersonajes, perfil=None,
         finales = [t for t, _ in pares_t]
         textos_o = [o for o, _ in pares_o]
         contextos = [resolver_linea(ficha, o, info) for o, info in pares_o]
+        turnos = oyentes_de_lineas(ficha, [info for _, info in pares_o], contextos)
         cambios = 0
         for i, ((o, info), (t, _)) in enumerate(zip(pares_o, pares_t)):
             hs = revisar_linea(ficha, o, t, info, traducido_json.name, dudosas,
                                perfil if nombres else None, _contexto(textos_o, i),
-                               contextos[i], hablantes_cerca(contextos, i))
+                               contextos[i], hablantes_cerca(contextos, i), oyente=turnos[i])
             if not hs:
                 continue
             hallazgos += hs
@@ -447,6 +504,7 @@ def auditar_csv(ruta_juego: Path, ficha: FichaPersonajes, corregir: bool = False
             infos.append(InfoLinea(hablante=m.group(2)) if m else None)
         contextos = [resolver_linea(ficha, c, info) for c, info in zip(celdas_o, infos)]
         contextos[0] = ContextoLinea()  # la cabecera no es una frase
+        turnos = oyentes_de_lineas(ficha, infos, contextos)
         for i in range(1, len(lineas_o)):
             p_o, _ = partir(lineas_o[i], delim)
             p_t, cr = partir(lineas_t[i], delim)
@@ -454,7 +512,8 @@ def auditar_csv(ruta_juego: Path, ficha: FichaPersonajes, corregir: bool = False
                 continue
             pref_t, cuerpo_t = _separar_celda(p_t[col])
             hs = revisar_linea(ficha, celdas_o[i], cuerpo_t, infos[i], actual.name, dudosas, perfil_nombres,
-                               _contexto(celdas_o[1:], i - 1), contextos[i], hablantes_cerca(contextos, i))
+                               _contexto(celdas_o[1:], i - 1), contextos[i], hablantes_cerca(contextos, i),
+                               oyente=turnos[i])
             if not hs:
                 continue
             hallazgos += hs
@@ -501,6 +560,8 @@ def auditar_renpy(ruta_juego: Path, ficha: FichaPersonajes, corregir: bool = Fal
         if not cadenas:
             continue
         nombre = str(ruta.relative_to(carpeta))
+        # Con todas las líneas del archivo, también las que no están traducidas
+        turnos = renpy.oyentes_del_archivo(lineas, carpeta.name, ficha)
         dialogos = [c for c in cadenas if not c.es_cadena]
         textos_o = [_texto_renpy(c.original) for c in dialogos]
         contextos = [resolver_linea(ficha, t, c.info()) for t, c in zip(textos_o, dialogos)]
@@ -517,7 +578,8 @@ def auditar_renpy(ruta_juego: Path, ficha: FichaPersonajes, corregir: bool = Fal
             else:
                 i = posicion[id(c)]
                 hs = revisar_linea(ficha, original, traducido, c.info(), nombre, dudosas, perfil_nombres,
-                                   _contexto(textos_o, i), contextos[i], hablantes_cerca(contextos, i))
+                                   _contexto(textos_o, i), contextos[i], hablantes_cerca(contextos, i),
+                                   oyente=_personaje_oyente(ficha, turnos.get(c.linea)))
             if not hs:
                 continue
             hallazgos += hs

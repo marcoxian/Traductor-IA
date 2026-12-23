@@ -113,7 +113,7 @@ tests/                  unittest; tests/datos/ con archivos de prueba inventados
 **Motores:**
 - **RPG Maker:** `www/data/*.json`, con copia `.bak` del original.
 - **Ren'Py:** `game/tl/`. `oyentes_del_archivo` saca a quién se habla por los turnos (A-B-A) e
-  `InfoLinea.oyente` lo pasa como pista; si la 2.ª persona lo contradice, se reintenta (nunca se corrige solo).
+  `InfoLinea.oyente` lo pasa como pista (un personaje llamado «Narrador» en la ficha no cuenta como turno); si la 2.ª persona lo contradice, se reintenta (nunca se corrige solo).
   Tras traducir, `corregir_por_escena` mira las 4 líneas de antes (`ambiguas.hard_por_escena`: «that hard» tras un
   golpe es «fuerte»), sin tocar la caché.
 - **CSV de idiomas:** columna de español.

@@ -567,6 +567,8 @@ _VOC_FORMAS = {  # formas INCORRECTAS a buscar según el género correcto
 _FIN_VOC = r"(?=\s*(?:[.!?…,;:)\"»”'~]|$))"
 # "dar la bienvenida" es un sustantivo (siempre femenino): no se toca.
 _NO_ES_SALUDO = r"(?<!la\s)(?<!una\s)(?<!su\s)(?<!tu\s)(?<!mi\s)(?<!nuestra\s)(?<!vuestra\s)(?<!esa\s)(?<!esta\s)"
+# "La ayuda siempre es bienvenida", "fue un cambio muy bienvenido": 3.ª persona, no es a quien escucha.
+_NO_ES_3P = r"(?<!\bes\s)(?<!\bes\ssiempre\s)(?<!\bfue\s)(?<!\bserá\s)(?<!\bsería\s)(?<!\bcambio\s)(?<!\bcambio\smuy\s)"
 # "siempre es bienvenido que vuelva": impersonal, no habla de nadie.
 _NO_IMPERSONAL = r"(?!\s+que\b)"
 
@@ -581,7 +583,7 @@ def _patrones_vocativo(genero: str) -> list[re.Pattern]:
         re.compile(rf"(?:^|(?<=[¡¿])|(?<=[.!?…]\s))(?:mi\s+)?(?P<adj>{formas})(?!{_L})(?=\s*[,!?…])",
                    re.IGNORECASE),
         # "bienvenida" en singular como saludo (no "dar la bienvenida" ni el impersonal "es bienvenido que")
-        re.compile(rf"(?<!{_L}){_NO_ES_SALUDO}(?P<adj>{bienvenida})(?!{_L}){_NO_IMPERSONAL}", re.IGNORECASE),
+        re.compile(rf"(?<!{_L}){_NO_ES_SALUDO}{_NO_ES_3P}(?P<adj>{bienvenida})(?!{_L}){_NO_IMPERSONAL}", re.IGNORECASE),
     ]
 
 
@@ -892,8 +894,8 @@ _DET1_YO = {
 }
 _DET2 = {HOMBRE: _patron(_V2, _ADJ_MASC), MUJER: _patron(_V2, _ADJ_FEM)}
 _DET_BIENVENIDO = {
-    HOMBRE: re.compile(rf"(?<!{_L}){_NO_ES_SALUDO}bienvenido(?!{_L}){_NO_IMPERSONAL}", re.IGNORECASE),
-    MUJER: re.compile(rf"(?<!{_L}){_NO_ES_SALUDO}bienvenida(?!{_L}){_NO_IMPERSONAL}", re.IGNORECASE),
+    HOMBRE: re.compile(rf"(?<!{_L}){_NO_ES_SALUDO}{_NO_ES_3P}bienvenido(?!{_L}){_NO_IMPERSONAL}", re.IGNORECASE),
+    MUJER: re.compile(rf"(?<!{_L}){_NO_ES_SALUDO}{_NO_ES_3P}bienvenida(?!{_L}){_NO_IMPERSONAL}", re.IGNORECASE),
 }
 # Para detectar "yo mismo" (masculino) se usa el patrón que busca "mismo", que es el de MUJER.
 _DET_MISMO_1P = {HOMBRE: _MISMO_1P[MUJER], MUJER: _MISMO_1P[HOMBRE]}

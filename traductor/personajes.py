@@ -85,6 +85,9 @@ def limpiar_nombre(nombre: str) -> str:
 
 
 # --------------------------------------------------------------------------- Modelo
+_NOMBRES_NARRADOR = frozenset({"narrador", "narradora", "narrator", "narration"})
+
+
 @dataclass
 class Personaje:
     """Un personaje del juego."""
@@ -116,6 +119,12 @@ class Personaje:
         self.apariciones = int(self.apariciones or 0)
         self.menciones = int(self.menciones or 0)
         self.confirmado = bool(self.confirmado)
+
+    @property
+    def es_narrador(self) -> bool:
+        """El narrador escrito como un personaje más (Ren'Py: ``define n = Character(...)``): no está en la
+        escena, así que ni escucha ni cuenta como turno."""
+        return self.nombre.casefold() in _NOMBRES_NARRADOR
 
     @property
     def es_protagonista(self) -> bool:
@@ -784,7 +793,8 @@ def resolver_linea(ficha: FichaPersonajes | None, texto: str, info: InfoLinea | 
     explicito = por_turnos = False
     oyente = None
     if not pensamiento and info.oyente and not info.es_opcion:
-        oyente = ficha.por_codigo(info.oyente) or ficha.buscar(info.oyente)
+        # Primero el nombre: por_codigo prueba con las primeras letras ("Judge" -> código "Ju")
+        oyente = ficha.buscar(info.oyente) or ficha.por_codigo(info.oyente)
         if oyente is hablante:
             oyente = None
     if not pensamiento:
