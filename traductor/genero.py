@@ -1057,7 +1057,24 @@ _NO_VERBO_YO = {
 }
 
 
+# Presente en 1.ª persona ("La observo dormir"). Lista cerrada: casi todo lo que acaba en "-o" es un nombre. Fuera a
+# propósito lo que un diálogo puede añadir bien a "She looks tired": creo, supongo, veo, espero, siento, puedo, sé.
+_ES_PRESENTE_YO = re.compile(
+    r"(?<![^\W\d_])(?:observo|miro|contemplo|sonrío|agarro|acaricio|empujo|levanto|alzo|abro|cierro|entro|salgo|"
+    r"sigo|sostengo|pongo|tengo|hago|voy|doy|vuelvo|acerco|aparto|coloco|sirvo|quito|saco|meto|muevo|toco|lamo|"
+    r"chupo|muerdo|aprieto|deslizo|apoyo\s+(?:la|las|los|mi|mis)|agacho|arrodillo|inclino|tumbo|acuesto|duermo|"
+    r"despierto\s+(?:a|en|con)|corro|escucho|respondo|contesto|necesito|quiero|intento\s+[^\W\d_]+r|"
+    r"empiezo|comienzo|termino\s+de|estoy(?!\s+(?:segur|de\s+acuerdo)))(?![^\W\d_])", re.IGNORECASE)
+# Estos también son nombres o adjetivos ("un beso", "cojo"): solo cuentan con un pronombre delante ("la beso")
+_ES_PRESENTE_YO_PRONOMBRE = re.compile(
+    r"(?<![^\W\d_])(?:la|las|le|les|se\s+l[oa]s?)\s+(?:beso|abrazo|cojo|tomo|susurro|grito|paso|bajo|subo|"
+    r"llevo|dejo|echo|lleno|pregunto|ayudo|cuento|monto|froto|pellizco|azoto|follo|penetro|desnudo|visto|"
+    r"abrocho|guiño|digo|ofrezco|traigo|apoyo|despierto)(?![^\W\d_])", re.IGNORECASE)
+
+
 def _verbo_en_primera(traduccion: str) -> bool:
+    if _ES_PRESENTE_YO.search(traduccion) or _ES_PRESENTE_YO_PRONOMBRE.search(traduccion):
+        return True
     for m in _ES_VERBO_YO.finditer(traduccion):
         palabra = m.group(0)
         if palabra.lower() in _NO_VERBO_YO:

@@ -216,10 +216,12 @@ Maker) y `glosario_adulto.json`.
   «mis labios están sellados» → «seré una tumba», «Bueno chica» → «Buena chica». Y frases enteras: «Got it.» →
   «Entendido.», «Nope.» → «No.» (no «Paso.»), «You think so?» → «¿Tú crees?», «Well?» → «¿Y bien?», «Deal!» →
   «¡Trato hecho!», «Uh-huh.» → «Ajá.» (no «Mm-mm.»).
-  Acotaciones de sonido entre asteriscos: «*gasps*» → «*ahoga un grito*» (no «*asfixia*»), «*gulp*» → «*traga
+  Acotaciones de sonido entre asteriscos: «*gulp*» → «*traga
   saliva*», «*yawns*» → «*bosteza*», «*whimper*» → «*gimotea*», «*moans*» → «*gime*»; solo si la traducción es una
   de las malas conocidas. Las de un solo sentido se escriben siempre igual («*groan*» → «*gruñe*», «*loud moan*»
-  → «*gime fuerte*», «*slurp*» → «*sorbe*», «*scream*» → «*grita*», «*hic*» → «*hip*»…), pero solo si la del
+  → «*gime fuerte*», «*slurp*» → «*sorbe*», «*scream*» → «*grita*», «*hic*» → «*hip*», «*gasp*» →
+  «*ahoga un grito*», «*ahem*» → «*ejem*», «*rolls eyes*» → «*pone los ojos en blanco*», «*phone rings*» → «*suena el
+  teléfono*»…), pero solo si la del
   modelo está en el mismo sitio (principio, medio o final) que la del inglés.
 - **Palabrotas que no son sexo.** Si el inglés maldice sin hablar de sexo («I was fucking right», «the fucking
   car», «Fucking do it!») y la traducción dice «follar» o «follón», se reintenta. Ante la duda (la frase habla de
@@ -260,11 +262,13 @@ Maker) y `glosario_adulto.json`.
   sitio («¡Qué\ncoche más bonito!»: envolverla daría «¡Qué\n(coche…»). En Ren'Py se hace frase a frase después
   de recolocar los saltos `\n`, que ahora se
   ponen justo antes del paréntesis o la acotación y nunca dentro de ella. Si los paréntesis siguen mal, se
-  reintenta (aviso `parentesis`). Una acotación rara o a mitad de frase que se pierde solo da el aviso
+  reintenta (aviso `parentesis`). Una acotación conocida entre dos frases también se repone («Espera... ¿qué es eso?» →
+  «Espera... *ahoga un grito* ¿qué es eso?»), y si el modelo la dijo como frase («El teléfono suena. Espera.») se
+  cambia por la acotación. Una rara o a mitad de frase que se pierde solo da el aviso
   `acotacion`: al reintentarla, el modelo se inventaba palabras («*pacota pacota*»).
 - **Narración en 3.ª persona contada en 1.ª.** «He sat by the door» → «Me senté junto a la puerta»: si el inglés
   no dice nada de «yo» ni de «tú» y una oración empieza por *He/She/They*, un «me», «mi» o «yo», o un verbo en
-  1.ª persona («Le cogí el culo y sonreí»), en la traducción da el aviso `narracion_1p` y se reintenta. «mío» y
+  1.ª persona («Le cogí el culo y sonreí», «La observo dormir»), en la traducción da el aviso `narracion_1p` y se reintenta. «mío» y
   «mía» solo cuentan con tilde: «Mio» es un nombre.
 - **«Come» como orgasmo.** «I'm going to come!», «You're making me come», «He came inside me»: se pide «correrse»
   en el glosario de la frase y, si sale «venir» o «acabar» (de Latinoamérica), se reintenta. Vale también

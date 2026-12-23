@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import unittest
 
-from traductor import acotaciones, ambiguas
+from traductor import acotaciones, ambiguas, modismos
 from traductor.genero import narracion_en_primera
 from traductor.texto import evaluar_traduccion, postprocesar_traduccion, reinsertar_saltos
 
@@ -96,8 +96,10 @@ class TestAcotaciones(unittest.TestCase):
                          f"*glup, glup*{B}n(Qué rico.)")
 
     def test_no_repite_ni_inventa(self):
-        # Ya la dice sin asteriscos: ponerla otra vez la repetiría (queda para el reintento)
-        self.assertEqual(acotaciones.recolocar("*silently* Be quiet.", "En silencio... Calla."), "En silencio... Calla.")
+        # Ya la dice sin asteriscos: no se repite, se cambia esa frase por la acotación
+        self.assertEqual(acotaciones.recolocar("*silently* Be quiet.", "En silencio... Calla."), "*en silencio* Calla.")
+        # ...y si va dentro de otra frase, no se toca
+        self.assertEqual(acotaciones.recolocar("*silently* Go.", "Vete en silencio."), "Vete en silencio.")
         # Acotación sin traducción fija: no se inventa
         self.assertEqual(acotaciones.recolocar("*rustle* Help!", "¡Socorro!"), "¡Socorro!")
         self.assertIn("acotacion", acotaciones.perdidas("*rustle* Help!", "¡Socorro!"))
@@ -148,8 +150,7 @@ class TestAcotaciones(unittest.TestCase):
         # Una acotación sin traducción fija en el trozo: no se toca nada del final
         self.assertEqual(acotaciones.recolocar("Hey... *rustle*", "Oye..."), "Oye...")
         # A mitad de frase: no se sabe dónde va
-        self.assertEqual(acotaciones.recolocar("Wait... *pant* Slow down.", "Espera... Más despacio."),
-                         "Espera... Más despacio.")
+        self.assertEqual(acotaciones.recolocar("Wait for *pant* me.", "Espérame."), "Espérame.")
         # El modelo metió otra cosa ("Protagonista:"): no se sabe qué parte es la frase
         self.assertEqual(acotaciones.recolocar("*pant* Go on.", "*Protagonista: *pant* Sigue."),
                          "*Protagonista: *pant* Sigue.")
@@ -296,6 +297,53 @@ class TestDamnGood(unittest.TestCase):
         self.assertIn("de mierda", caso["no_debe"])
 
 
+class TestAcotacionesFijas(unittest.TestCase):
+    def test_siempre_igual(self):
+        for en, es, bien in (
+                ("*ahem* May I come in?", "*suspiro* ¿Puedo pasar?", "*ejem* ¿Puedo pasar?"),
+                ("*ahem* May I come in?", "¿Puedo pasar?", "*ejem* ¿Puedo pasar?"),
+                ("*gasp* A spider!", "*jadeo* ¡Una araña!", "*ahoga un grito* ¡Una araña!"),
+                ("Sure. *rolls eyes*", "Claro. *cruza los ojos*", "Claro. *pone los ojos en blanco*"),
+                ("Sure. *rolls eyes*", "Claro.", "Claro. *pone los ojos en blanco*"),
+                ("*phone rings* Just a moment.", "Un momento.", "*suena el teléfono* Un momento.")):
+            with self.subTest(en=en, es=es):
+                self.assertEqual(modismos.arreglar(en, acotaciones.recolocar(en, es)), bien)
+
+
+    def test_dicha_como_frase_o_perdida_en_medio(self):
+        for en, es, bien in (
+                ("*phone rings* Just a moment.", "El teléfono suena. Un momento.", "*suena el teléfono* Un momento."),
+                ("Stop... *gasp* who is there?", "Para... ¿quién anda ahí?",
+                 "Para... *ahoga un grito* ¿quién anda ahí?")):
+            with self.subTest(en=en):
+                self.assertEqual(acotaciones.recolocar(en, es), bien)
+
+    def test_partida_por_el_salto(self):
+        for en, es, bien in (
+                (f"*pout*{B}n(I was hoping for more.)", f"*hace un{B}npuchero* (Esperaba más.)",
+                 f"*hace un puchero*{B}n(Esperaba más.)"),
+                (f"*stare*{B}n(She knows.)", f"*mirando{B}nfijamente* (Lo sabe.)",
+                 f"*mirando fijamente*{B}n(Lo sabe.)"),
+                # la acotación ya está en el otro trozo: no se pone dos veces
+                (f"Wow... *burp*{B}n(Tasty.)", f"¡Vaya!...{B}n*tusillo* (Rico.)", f"¡Vaya!...{B}n*tusillo* (Rico.)"),
+                # paréntesis cortado por el salto: no se envuelve
+                (f"*lightens up*{B}n(That is it!)", f"se anima (¡Eso{B}nes!)", f"se anima (¡Eso{B}nes!)")):
+            with self.subTest(en=en):
+                self.assertEqual(acotaciones.recolocar(en, es), bien)
+
+    def test_ante_la_duda_no_se_toca(self):
+        for en, es in (
+                # la primera frase dice algo más que la acotación
+                ("*phone rings* Just a moment.", "El teléfono suena mucho. Un momento."),
+                # otro número de frases: no se sabe dónde va
+                ("Stop... *gasp* who is there?", "Para, ¿quién anda ahí?"),
+                # a mitad de frase, o sin traducción fija
+                ("I will *gasp* tell you.", "Te lo contaré."),
+                ("Stop... *zorp* who is there?", "Para... ¿quién anda ahí?")):
+            with self.subTest(en=en, es=es):
+                self.assertEqual(acotaciones.recolocar(en, es), es)
+
+
 class TestNarracionEnPrimera(unittest.TestCase):
     def test_avisa(self):
         for en, es in (("He grabbed her hand and pulled her closer.", "Le cogí la mano y la acerqué a mí."),
@@ -305,7 +353,12 @@ class TestNarracionEnPrimera(unittest.TestCase):
                        ("He grabbed her butt and smiled.", "Le cogí el culo y sonreí."),
                        ("He pushed her against the wall and kissed her.", "La empujé contra la pared y le besé."),
                        ("She clenched her fists and did what she had to.", "Apretó los puños e hice lo que debía."),
-                       ("He kept working on her back.", "Seguí trabajando en su espalda.")):
+                       ("He kept working on her back.", "Seguí trabajando en su espalda."),
+                       # Presente en 1.ª persona
+                       ("He watched her sleep for a while.", "La observo dormir un rato."),
+                       ("She opened the door and froze.", "Abro la puerta y se queda helada."),
+                       ("He kissed her on the cheek.", "La beso en la mejilla."),
+                       ("He is standing by the door.", "Estoy de pie junto a la puerta.")):
             with self.subTest(en=en):
                 self.assertTrue(narracion_en_primera(en, es))
                 self.assertIn("narracion_1p", evaluar_traduccion(en, es))
@@ -328,6 +381,13 @@ class TestNarracionEnPrimera(unittest.TestCase):
                        ("He took her there and ordered a coffee.", "La llevó allí y pidió un café."),
                        ("She held the baby close.", "Sostuvo al bebé así, cerca."),
                        ("He waited for the others.", "Esperó a Noé y a los demás."),
+                       # Nombres en "-o" y lo que un diálogo puede añadir bien
+                       ("He gave her a kiss and a hug.", "Le dio un beso y un abrazo."),
+                       ("She sat on the seat with a sigh.", "Se sentó en el asiento con un suspiro."),
+                       ("He took her hand and left.", "La mano le cogió y pasó de largo."),
+                       ("The house was far. She hated the way down.", "Odiaba el camino hacia abajo."),
+                       ("She looks so tired today.", "La veo muy cansada hoy."),
+                       ("She will surely come back.", "Estoy seguro de que volverá."),
                        # "Mio" sin tilde es un nombre, no "mío"
                        ("He waves at Mio from the porch.", "Saluda a Mio desde el porche."),
                        ("She walked home with Mio after class.", "Volvió a casa con Mio después de clase.")):

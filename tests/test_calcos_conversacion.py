@@ -64,8 +64,8 @@ class Acotaciones(unittest.TestCase):
 
     def test_no_toca_lo_que_esta_bien(self):
         for original, traduccion in [
-            ("*gasps*", "*jadea*"),
-            ("*gasp* Oh no…", "*se sobresalta* Oh no…"),
+            ("*gasps*", "*ahoga un grito*"),
+            ("*gasp* Oh no…", "*ahoga un grito* Oh no…"),
             ("*gulp* Okay.", "*traga saliva* Vale."),
             ("Don't gasp, it's fine.", "No te asustes, no pasa nada."),
             ("*gasps* *gulp*", "*asfixia*"),

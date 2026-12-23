@@ -435,8 +435,6 @@ _MOAN_MAL = {"solloza", "sollozo", "sollozo suave", "mujer solloza", "murmur", "
              "mujer", "mujer gimiendo", "mujer gimiendo de placer", "mujer suspira", "mujer suspirando", "groan",
              "moan"}
 _ACOTACIONES = {
-    "gasp": ("ahoga un grito", {"asfixia", "asfixio", "asfixiado", "¡joder!", "joder", "¡joder"}),
-    "gasps": ("ahoga un grito", {"asfixia", "asfixio", "asfixiado", "¡joder!", "joder", "¡joder"}),
     "huff": ("jadeo", {"asfixia", "asfiado", "asfixio"}),
     "huffs": ("resopla", {"asfixia", "asfiado", "asfixio"}),
     "gulp": ("traga saliva", {"guloso", "gulp", "glotón"}),
@@ -481,6 +479,14 @@ _ACOTACIONES_FIJAS = {
     "voice cracks": "se le quiebra la voz", "deep breath": "respira hondo", "whisper": "susurra",
     "long breath": "respira hondo", "snort": "resopla", "snorts": "resopla", "whistle": "silba",
     "whistles": "silba", "buzz": "bzz", "glug": "glu",
+    "gasp": "ahoga un grito", "gasps": "ahoga un grito", "ahem": "ejem", "ahem ahem": "ejem, ejem",
+    "ahem, ahem": "ejem, ejem", "clears throat": "carraspea", "clears her throat": "carraspea",
+    "clears his throat": "carraspea", "roll eyes": "pone los ojos en blanco",
+    "rolls eyes": "pone los ojos en blanco", "rolls her eyes": "pone los ojos en blanco",
+    "rolls his eyes": "pone los ojos en blanco", "eye roll": "pone los ojos en blanco",
+    "rolling eyes": "poniendo los ojos en blanco", "phone rings": "suena el teléfono",
+    "phone ringing": "suena el teléfono", "phone buzzes": "vibra el teléfono",
+    "phone vibrates": "vibra el teléfono",
 }
 _ASTERISCOS = re.compile(r"\*([^*\n]{1,30})\*")
 

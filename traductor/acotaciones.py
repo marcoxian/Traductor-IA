@@ -28,6 +28,7 @@ _BORDE_INICIO = re.compile(r"^(?:\s|\{[^{}]*\})*")
 _BORDE_FIN = re.compile(r"(?:\s|\{[^{}]*\})*$")
 _ACOTACION_INICIAL = re.compile(r"^\*([^*\n]{1,30})\*\s*(?=\S)")
 _ASTERISCOS = re.compile(r"\*[^*\n]+\*")
+_ACOT_PARTIDA = re.compile(r"^(\*(?:(?!\\n)[^*\n])+?)\s*(\\n|\r?\n)\s*((?:(?!\\n)[^*\n])+\*)\s+(?=\S)")
 
 
 def _trozos(texto: str) -> tuple[list[str], list[str]]:
@@ -69,6 +70,8 @@ def _reenvolver(nucleo: str, abre: str, cierra: str) -> str | None:
     m = re.search(re.escape(cierra) + r"([.!?…]*)$", t)
     cuerpo, fuera = (t[:m.start()], m.group(1)) if m else (t, "")
     cuerpo = cuerpo.strip()
+    if cuerpo.count("(") != cuerpo.count(")"):  # "se anima (¡Eso": el salto está movido
+        return None
     if not cuerpo or abre in cuerpo or cierra in cuerpo or not re.search(r"[^\W\d_]", cuerpo):
         return None
     if fuera and not re.search(r"[.!?…]$", cuerpo):
@@ -88,6 +91,45 @@ def _ya_traducida(acotacion: str, inicio: str) -> bool:
     return any(p[:4] == w[:4] for w in re.findall(r"[^\W\d_]{4,}", _plano(acotacion)) for p in primeras)
 
 
+def _raices(texto: str) -> set[str]:
+    return {w[:4] for w in re.findall(r"[^\W\d_]{4,}", _plano(texto))}
+
+
+def _dicha_como_frase(conocida: str, texto: str) -> str | None:
+    """"El teléfono suena. Espera." con "suena el teléfono" -> "Espera." (lo que queda tras la primera frase, si esa
+    frase solo dice la acotación), o None."""
+    m = re.match(r"^([^.!?…]+)[.!…]+\s+(?=\S)", texto)
+    if m and _raices(conocida) and _raices(m.group(1)) == _raices(conocida):
+        return texto[m.end():]
+    return None
+
+
+_FIN_FRASE = re.compile(r"[.!?…]+\s+")
+
+
+def _acotacion_media(trozo_o: str, trozo_t: str) -> str:
+    """"Wait... *gasp* what is that?" -> "Espera... ¿qué es eso?" pasa a "Espera... *ahoga un grito* ¿qué es eso?".
+    Solo una acotación conocida, entre dos frases, perdida del todo, y si la traducción tiene las mismas frases."""
+    halladas = list(_ASTERISCOS.finditer(trozo_o))
+    if len(halladas) != 1 or trozo_o.count("*") != 2 or "*" in trozo_t or "(" in trozo_o + trozo_t:
+        return trozo_t
+    m = halladas[0]
+    antes, despues = trozo_o[:m.start()], trozo_o[m.end():].lstrip()
+    conocida = modismos.acotacion_conocida(m.group(0)[1:-1])
+    if conocida is None or not re.search(r"[^\W\d_][^.!?…]*[.!?…]+\s+$", antes) or not re.search(r"[^\W\d_]", despues):
+        return trozo_t
+    cortes_t = list(_FIN_FRASE.finditer(trozo_t.rstrip()))
+    n = len(_FIN_FRASE.findall(antes))
+    if len(cortes_t) != len(_FIN_FRASE.findall((antes + despues).rstrip())):
+        return trozo_t
+    i = cortes_t[n - 1].end()
+    if _raices(conocida) & _raices(trozo_t):  # ya la dice con palabras
+        return trozo_t
+    if m.group(0).isupper():
+        conocida = conocida.upper()
+    return f"{trozo_t[:i]}*{conocida}* {trozo_t[i:]}"
+
+
 def _acotacion_inicial(trozo_o: str, trozo_t: str) -> str:
     """"*pant* Oh, Bruno." -> "Oh, Bruno." pasa a "*jadea* Oh, Bruno." (solo acotaciones de traducción fija);
     "*gulp* Eso." -> "(glup) Eso." pasa a "*glup* Eso." (cualquiera)."""
@@ -103,8 +145,12 @@ def _acotacion_inicial(trozo_o: str, trozo_t: str) -> str:
         return trozo_t
     conocida = modismos.acotacion_conocida(m.group(1))
     resto = nucleo_t.lstrip("*").lstrip()
-    if conocida is None or not resto or _ya_traducida(conocida, resto):
+    if conocida is None or not resto:
         return trozo_t
+    if _ya_traducida(conocida, resto):
+        resto = _dicha_como_frase(conocida, resto)
+        if resto is None:
+            return trozo_t
     if nucleo_o[m.end()].isupper() and resto[0].islower():
         resto = resto[0].upper() + resto[1:]
     if m.group(1).isupper():
@@ -235,6 +281,9 @@ def recolocar(original: str, traduccion: str) -> str:
     if "*" in original and "<" not in original:
         traduccion = _ANGULOS.sub(r"\1", traduccion)  # "< *risita* > Vale." -> "*risita* Vale."
     trozos_o, _ = _trozos(original)
+    if len(trozos_o) == 2 and _envuelto(_bordes(trozos_o[0])[1], "*", "*"):
+        # El salto partió la acotación: "*hace un\\npuchero* (Jo.)" -> "*hace un puchero*\\n(Jo.)"
+        traduccion = _ACOT_PARTIDA.sub(r"\1 \3\2", traduccion)
     trozos_t, saltos_t = _trozos(traduccion)
     if len(trozos_o) != len(trozos_t):
         return traduccion
@@ -258,11 +307,11 @@ def recolocar(original: str, traduccion: str) -> str:
                     t = f"{antes}{arreglado}{despues}"
                 break
         else:
-            t = _extremos(o, _acotacion_inicial(o, t))
+            t = _acotacion_media(o, _extremos(o, _acotacion_inicial(o, t)))
         nuevos.append(t)
     resultado = _unir(nuevos, saltos_t)
     # El modelo movió el salto ("… apurada. (¡Vaya!\nTodos son…)"): envolver el trozo dejaría un "(" de más
-    for signo in "()":
+    for signo in "()*":
         if resultado.count(signo) > max(original.count(signo), traduccion.count(signo)):
             return traduccion
     return resultado

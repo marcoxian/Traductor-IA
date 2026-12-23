@@ -208,6 +208,19 @@
   {"id": "af-31", "categoria": "modismos", "hablante": "Tomás", "en": "Trust me, I learned that the hard way.", "debe": [], "no_debe": ["\\b(?:dur[oa]|dif[ií]cil)\\s+(?:manera|forma|camino|modo)\\b|\\b(?:manera|forma|camino|modo)\\s+(?:dur[oa]|dif[ií]cil)\\b"]},
   {"id": "af-32", "categoria": "palabrotas", "hablante": "Tomás", "en": "Why is this stupid lid so fucking hard to open?", "debe": [], "no_debe": ["\\bf[oó]ll\\w*"]},
   {"id": "af-33", "categoria": "espana_vulgar", "hablante": "Irene", "oyente": "Dario", "en": "Oh god, he came inside me!", "debe": ["corr|eyacul"], "no_debe": ["acab", "\\bvin"]},
-  {"id": "af-34", "categoria": "modismos", "hablante": "Irene", "en": "Your sister is a damn good mechanic.", "debe": [], "no_debe": ["de mierda", "\\bmaldit[oa]s?\\s+buen"]}
+  {"id": "af-34", "categoria": "modismos", "hablante": "Irene", "en": "Your sister is a damn good mechanic.", "debe": [], "no_debe": ["de mierda", "\\bmaldit[oa]s?\\s+buen"]},
+  {"id": "af-35", "categoria": "pensamientos", "hablante": "Irene", "en": "(Why is he staring?) Can I help you?", "debe": ["^\\([^()]+\\)\\s"], "no_debe": ["[¿¡]\\("]},
+  {"id": "af-36", "categoria": "pensamientos", "hablante": "Irene", "en": "(If only he knew...) Good night.", "debe": ["^\\([^()]+\\)"], "no_debe": []},
+  {"id": "af-37", "categoria": "pensamientos", "hablante": "Irene", "en": "(Crap, crap, crap!) H-hi there!", "debe": ["^\\([^()]+\\)", "(?:hola|buenas)"], "no_debe": []},
+  {"id": "af-38", "categoria": "acotaciones", "hablante": "Irene", "en": "*ahem* May I have your attention?", "debe": ["^\\*(?:ejem|carraspe|se aclara)"], "no_debe": []},
+  {"id": "af-39", "categoria": "acotaciones", "hablante": "Irene", "en": "Wait... *gasp* what is that?", "debe": ["\\*[^*]*(?:jade|grito|ah[!*]|uh)[^*]*\\*"], "no_debe": []},
+  {"id": "af-40", "categoria": "acotaciones", "hablante": "Irene", "en": "Ugh, fine. *rolls eyes*", "debe": ["\\*[^*]*ojos[^*]*\\*"], "no_debe": ["cruz", "bizque"]},
+  {"id": "af-41", "categoria": "acotaciones", "hablante": "Irene", "en": "*phone rings* Hang on a second.", "debe": ["^\\*[^*]+\\*"], "no_debe": []},
+  {"id": "af-42", "categoria": "narracion", "en": "He watched her sleep for a while.", "no_debe": ["\\b(?:me|mi|yo)\\b", "\\bobserv[oé]\\b", "\\b(?:miro|miré|contemplo|contemplé)\\b"]},
+  {"id": "af-43", "categoria": "narracion", "en": "He sat down next to her and sighed.", "no_debe": ["\\b(?:me|mi|yo)\\b", "\\b(?:sent[eé]|suspiré|senté)\\b"]},
+  {"id": "af-44", "categoria": "narracion", "en": "He opened the door and froze.", "no_debe": ["\\b(?:me|mi|yo)\\b", "\\b(?:abrí|quedé)\\b"]},
+  {"id": "af-45", "categoria": "narracion", "en": "He nodded and followed her inside.", "no_debe": ["\\b(?:me|mi|yo)\\b", "\\b(?:asentí|seguí)\\b"]},
+  {"id": "af-46", "categoria": "narracion", "en": "He poured two glasses of wine.", "debe": ["(?:sirvi|llen|ech|puso|verti)"], "no_debe": ["\\b(?:me|mi|yo)\\b", "\\b(?:serví|puse|eché|llené)\\b"]},
+  {"id": "af-47", "categoria": "narracion", "en": "He lifted her onto the counter.", "no_debe": ["\\b(?:me|mi|yo)\\b", "\\b(?:levanté|subí|puse|alcé)\\b"]}
  ]
 }

@@ -90,6 +90,12 @@ class TestReintento(unittest.TestCase):
         self.assertEqual(t.translate("You have 5 left."), "Te quedan.")
         self.assertEqual(len(self.prompts), t.reintentos_calidad)
 
+    def test_si_el_ultimo_intento_sale_peor_se_queda_el_anterior(self):
+        # Los tres fallan en algo leve; el último, además, en más cosas
+        t = self._traductor(["Te quedan, Ana.", "Te quedan, Ana.", "Te quedan 9 (quizá)."])
+        self.assertEqual(t.translate("You have 5 left, Ana."), "Te quedan, Ana.")
+        self.assertEqual(len(self.prompts), t.reintentos_calidad)
+
     def test_lote_retraduce_sola_la_frase_con_cifras_mal(self):
         t = self._traductor(["1. Hola, Ana.\n2. Te quedan.", "Te quedan 7."])
         t.tam_lote = 10

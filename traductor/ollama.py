@@ -776,7 +776,7 @@ class OllamaTranslator:
 
         prefijo_env, nucleo, sufijo_env = separar_envoltorio(texto)
         mejor_candidato: str | None = None
-        mejor_gravedad = 10_000
+        mejor_orden = (True, 10_000)  # (tiene fallo grave, gravedad): sin fallos graves gana siempre
         ultimos_problemas: list[str] = []
         ultimos_perdidos: list[str] = []
         ultimos_equivocados: list[ambiguas.Decision] = []
@@ -839,10 +839,10 @@ class OllamaTranslator:
                 problemas.append("nombre_inventado")
             if intento == 1:
                 primer_candidato, primeros_problemas = candidato, list(problemas)
-            g = gravedad(problemas)
-            if g < mejor_gravedad:
+            orden = (tiene_fallo_grave(problemas), gravedad(problemas))
+            if orden < mejor_orden:
                 mejor_candidato = candidato
-                mejor_gravedad = g
+                mejor_orden = orden
                 ultimos_problemas = problemas
                 ultimos_perdidos = perdidos
                 ultimos_equivocados = equivocados
@@ -851,8 +851,9 @@ class OllamaTranslator:
             # "nombre_perdido", "sentido_equivocado" y "numeros" no son graves: se reintenta mientras queden
             # intentos y, si no se arregla, se acepta la mejor versión (con el cambio seguro cofre -> pecho).
             leves = bool(perdidos or equivocados or PROBLEMAS_LEVES_REINTENTO.intersection(problemas))
-            leve_pendiente = leves and intento < self.reintentos_calidad
-            if not tiene_fallo_grave(problemas) and not leve_pendiente:
+            # En el último intento, si sigue habiendo algo leve no se acepta sin más: puede haber salido peor
+            # que uno anterior, y abajo se elige el mejor.
+            if not tiene_fallo_grave(problemas) and not leves:
                 if equivocados:
                     candidato = ambiguas.forzar_sentido(texto, candidato)
                 self.cache.set(clave, candidato)
@@ -862,7 +863,7 @@ class OllamaTranslator:
                         self.estadisticas["reintentadas_calidad"] += 1
                     if "sentido_equivocado" in primeros_problemas:
                         self.estadisticas["sentido_corregido"] += 1
-                if intento > 1 and not leves:
+                if intento > 1:
                     self._guardar_caso_dificil(texto, candidato, terminos, ficha_linea,
                                                primer_candidato, primeros_problemas)
                 self._recordar(texto, candidato, ctx)
@@ -876,10 +877,14 @@ class OllamaTranslator:
             mejor_candidato = ambiguas.forzar_sentido(texto, mejor_candidato)
         if mejor_candidato is not None and not tiene_fallo_grave(ultimos_problemas):
             # Solo quedaron problemas leves que los reintentos no arreglaron (un nombre que el modelo se
-            # empeña en cambiar) y el último intento salió peor: se acepta la mejor versión.
+            # empeña en cambiar): se acepta la mejor versión, que no siempre es la última.
             self.cache.set(clave, mejor_candidato)
             with self._lock:
                 self.estadisticas["traducidas"] += 1
+                if self.reintentos_calidad > 1:
+                    self.estadisticas["reintentadas_calidad"] += 1
+                if "sentido_equivocado" in primeros_problemas:
+                    self.estadisticas["sentido_corregido"] += 1
             self._recordar(texto, mejor_candidato, ctx)
             self._avisar_nueva(mejor_candidato)
             return mejor_candidato
