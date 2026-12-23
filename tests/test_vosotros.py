@@ -98,5 +98,21 @@ class TestAVosotros(unittest.TestCase):
         self.assertEqual(postprocesar_traduccion("¿Están listos?", "Are you guys ready?"), "¿Estáis listos?")
 
 
+class TestNoTocar(unittest.TestCase):
+    def test_frases_que_la_regla_estropeaba(self):
+        for en, es in (
+            ("You two wait here. It'll take a moment.", "Solo serán unos minutos."),
+            ("You guys are such a great team!", "¡Sois un equipo de los que ganan siempre!"),
+            ("Quiet, you two! I don't want to get caught.", "¡Silencio! No quiero que nos descubran."),
+            ("You both know it.", "Mientras los ecos de la guerra llegan hasta ustedes."),
+            ("You guys are embarrassing him.", "Os están avergonzando."),
+            ("Look at you two.", "Miren a ustedes dos."),
+            ("Did she film you two?", "¿La filmó a ustedes dos?"),
+            ("Sometimes I wish I could have you all to myself.", "A veces desearía tenerlos para mí."),
+        ):
+            with self.subTest(es):
+                self.assertEqual(a_vosotros(es, en), es)
+
+
 if __name__ == "__main__":
     unittest.main()

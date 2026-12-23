@@ -33,7 +33,7 @@ _GRUPO = (
     r"you\s+two(?!\s+(?:\w+\s+)?(?:weeks?|days?|hours?|minutes?|months?|years?|times?|seconds?|things?|more|dollars?|"
     r"options?|choices?|hundred|thousand|million)\b)|"
     # «I owe you all the money», «I told you all about it» tampoco
-    r"you\s+all(?!\s+(?:the|about|you|of|my|your|his|her|its|this|that|these|those|night|day|week|year|along|alone|"
+    r"you\s+all(?!\s+(?:to\s+(?:my|him|her)self|the|about|you|of|my|your|his|her|its|this|that|these|those|night|day|week|year|along|alone|"
     r"over|by|kinds?|sorts?|i|we|he|she|it|they|suddenly|a)\b))")
 _GRUPO_EN = re.compile(rf"\b{_GRUPO}\b", re.IGNORECASE)
 _VOCATIVO_EN = re.compile(
@@ -53,7 +53,7 @@ _OTRO_PLURAL_EN = re.compile(
     rf"(?:[\w-]+,?\s+){{0,3}}?(?!us\b|this\b|is\b|was\b|has\b|guys\b)(?:\w+s|men|women|children)(?:['’]re|\s+{_AUX})\b|"
     r"\b(?:are|were)\s+(?:the|my|your|our|his|her|these|those|there)\s+(?:\w+\s+)?\w+s\b|"
     r"\bthere\s+(?:are|were)\b|\bhow\s+(?:are|were)\s+(?:things|classes)\b|\bthings\s+(?:are|were)\b|"
-    r"\b(?:was|were|been|be|got|get|being)\s+(?:told|blamed|robbed|fired|invited|asked|given|sent)\b|"
+    r"\b(?:was|were|been|be|got|get|being)\s+(?:told|blamed|robbed|fired|invited|asked|given|sent|caught|arrested|spotted)\b|"
     r"\b[A-Z]\w+\s+and\s+(?:[A-Z]\w+|her|his|the|my|I)\b",
     re.IGNORECASE)
 _TODOS_EN = re.compile(r"\b(?:everyone|everybody)\b", re.IGNORECASE)
@@ -322,6 +322,12 @@ _PALABRA = re.compile(rf"^{_L}+$")
 _FEMENINO = re.compile(r"\b(?:las\s+dos|todas|ambas|chicas|juntas|vosotras)\b", re.IGNORECASE)
 
 
+_DURACION = re.compile(r"(?:son|serán|serían) (?:solo |sólo )?(?:unos|unas|dos|tres|cinco|diez|pocos|pocas) "
+                       r"(?:segundos|minutos|horas|días|semanas|meses|años)\b")
+_SIN_OS = re.compile(r"\b(?:miren|mira|mirad)\s+a\s+(?:ustedes|vosotr[oa]s)\b|"
+                     r"\b(?:la|lo)\s+\w+ó\s+a\s+(?:ustedes|los\s+dos|las\s+dos)\b", re.IGNORECASE)
+
+
 class _Duda(Exception):
     """La frase no se puede pasar entera a «vosotros» con seguridad."""
 
@@ -400,8 +406,16 @@ class _Frase:
                     and not _VERBO_SUELTO.match(self.b[inicio + 1]) \
                     and not {"ustedes", "ambos", "ambas", "dos"} & set(self.b[inicio:k]):
                 raise _Duda("otro sujeto al principio")
-        if k and not self.corte(k) and self.b[k - 1] == "te":
-            raise _Duda("«te» con un verbo en plural")               # «que te llamen»: son otros
+        clitico = self.b[k - 1] if k and not self.corte(k) else ""
+        gerundio = k + 1 < len(self.b) and self.b[k + 1].endswith("ndo")
+        if clitico == "te" or (clitico == "os" and gerundio):
+            raise _Duda("«te»/«os» con un verbo en plural")          # «que te llamen», «os están mirando»: son otros
+        if k > 1 and self.b[k - 1] == "que" and self.b[k - 2] in ("los", "las"):
+            raise _Duda("«de las que dan envidia»")                  # relativo: habla de otros
+        if self.sujeto_con_de(a):
+            raise _Duda("el sujeto es «los recuerdos del pasado»")
+        if _DURACION.match(" ".join(self.b[k:k + 3])):
+            raise _Duda("«serán unos minutos»")
         sigue = self.b[k + 1] if k + 1 < len(self.b) and not self.corte(k + 1) else ""
         if k and not self.corte(k) and self.b[k - 1] == "se" and sigue.endswith("s") \
                 and _IMPERSONAL.match(self.b[k]):
@@ -414,6 +428,17 @@ class _Frase:
                 and self.b[k + 1] in _DETERMINANTE_PL and self.b[k + 2] not in _GRUPO_ES \
                 and _DETRAS_SUJETO.match(self.b[k]):
             raise _Duda("sujeto detrás")
+
+    def sujeto_con_de(self, a: int | None) -> bool:
+        """«los ecos de la guerra llegan»: antes del verbo hay un plural con su complemento."""
+        if a is None:
+            return False
+        for j in (a - 1, a - 2):
+            if j > 0 and self.b[j] in ("de", "del") and not any(self.corte(x) for x in range(j, a + 1)):
+                nombre = self.b[j - 1]
+                return nombre.endswith("s") and self.b[j - 2] in _DETERMINANTE_PL | {"mientras"} \
+                    and nombre not in _GRUPO_ES
+        return False
 
     def pide_subjuntivo(self, k: int) -> bool | None:
         """True = subjuntivo («que vengáis»), False = orden («venid»), None = no se sabe."""
@@ -574,6 +599,8 @@ def _convertir(traduccion: str, original: str) -> str:
     f = _Frase(traduccion, original)
     if {"ellos", "ellas"} & set(f.b):
         raise _Duda("ellos")
+    if _SIN_OS.search(traduccion):
+        raise _Duda("«mirad a vosotros», «la grabó a ustedes»: haría falta rehacer la frase")
     for k, w in enumerate(f.b):
         if f.verbo(k) or f.pegada(k):
             continue
