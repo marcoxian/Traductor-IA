@@ -57,7 +57,8 @@ class TestTartamudeo(unittest.TestCase):
                 ("I-I'm leaving.", "V-me voy.", "M-me voy."),
                 ("Y-Y-YES!", "¡E-E-SÍ!", "¡S-S-SÍ!"),
                 ("T-Thanks.", "G-racias.", "G-gracias."),
-                ("N-NO!", "¡N-O!", "¡N-NO!")):
+                ("N-NO!", "¡N-O!", "¡N-NO!"),
+                ("Y-You'll stay?", "¿T-u estarás?", "¿T-tú estarás?")):
             with self.subTest(en=en):
                 self.assertEqual(arreglar_tartamudeo(en, es), bien)
 

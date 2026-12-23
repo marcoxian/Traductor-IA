@@ -39,7 +39,7 @@ try:
 except ImportError:  # pragma: no cover
     requests = None  # type: ignore[assignment]
 
-from . import ambiguas, cifras, config, modismos, prompts
+from . import acotaciones, ambiguas, cifras, config, gramatica, modismos, prompts
 from .config import Perfil
 from .genero import HOMBRE, MUJER, marcas_genero
 from .personajes import ContextoLinea, InfoLinea, aplicar_concordancia, nombres_inventados, oyente_contradicho, resolver_linea
@@ -774,6 +774,13 @@ class OllamaTranslator:
                 self.cache.set(clave, por_piezas)
             return por_piezas
 
+        saludo = self._traducir_saludo_tartamudo(texto, ctx)
+        if saludo is not None:
+            self.cache.set(clave, saludo)
+            self._recordar(texto, saludo, ctx)
+            self._avisar_nueva(saludo)
+            return saludo
+
         prefijo_env, nucleo, sufijo_env = separar_envoltorio(texto)
         mejor_candidato: str | None = None
         mejor_orden = (True, 10_000)  # (tiene fallo grave, gravedad): sin fallos graves gana siempre
@@ -873,6 +880,11 @@ class OllamaTranslator:
             log.debug("Reintento de calidad %d/%d para '%s' por %s -> '%s'",
                       intento, self.reintentos_calidad, texto[:50], problemas, candidato[:50])
 
+        if "parentesis" in ultimos_problemas:
+            por_partes = self._traducir_pensamiento_aparte(texto, ctx)
+            if por_partes is not None:
+                mejor_candidato = por_partes
+                ultimos_problemas = evaluar_traduccion(texto, por_partes)
         if mejor_candidato is not None and "sentido_equivocado" in ultimos_problemas:
             mejor_candidato = ambiguas.forzar_sentido(texto, mejor_candidato)
         if mejor_candidato is not None and not tiene_fallo_grave(ultimos_problemas):
@@ -897,6 +909,29 @@ class OllamaTranslator:
         if mejor_candidato is not None and "sin_traducir" not in ultimos_problemas and "vacia" not in ultimos_problemas:
             return mejor_candidato
         return texto
+
+    def _traducir_saludo_tartamudo(self, texto: str, ctx: ContextoLinea | None) -> str | None:
+        """"H-hello!" se traduce como "Hello!" y se pone "H-hola" en código. None si no es el caso o no sale."""
+        sin = gramatica.sin_saludo_tartamudo(texto)
+        if sin is None:
+            return None
+        traducido = self._traducir_unidad(sin, ctx=ctx)
+        if traducido == sin or tiene_fallo_grave(evaluar_traduccion(sin, traducido)):
+            return None
+        return gramatica.poner_saludo_tartamudo(traducido)
+
+    def _traducir_pensamiento_aparte(self, texto: str, ctx: ContextoLinea | None) -> str | None:
+        """Último recurso cuando los reintentos pierden los paréntesis: el pensamiento y el resto, por separado."""
+        prefijo, nucleo, sufijo = separar_envoltorio(texto)
+        partes = acotaciones.partir_pensamiento(nucleo)
+        if partes is None:
+            return None
+        traducidas = [self._traducir_unidad(parte, ctx=ctx) for parte in partes]
+        if any(t == p for t, p in zip(traducidas, partes)):
+            return None
+        junto = f"{prefijo}{' '.join(traducidas)}{sufijo}"
+        problemas = evaluar_traduccion(texto, junto)
+        return None if tiene_fallo_grave(problemas) or "parentesis" in problemas else junto
 
     def translate(self, text: str, *, lanzar_error: bool = False, info: InfoLinea | None = None) -> str:
         """Traduce una frase o bloque multilínea (con caché y puerta de calidad).
@@ -994,7 +1029,7 @@ class OllamaTranslator:
         unicos_simples: list[tuple[str, str]] = []
         for k in list(pendientes):
             _, nucleo, _ = separar_envoltorio(k[0])
-            if "\n" in nucleo or cifras.es_linea_de_cifras(k[0]):
+            if "\n" in nucleo or cifras.es_linea_de_cifras(k[0]) or gramatica.sin_saludo_tartamudo(k[0]):
                 trad = self._traducir_texto(k[0], contextos[k])
                 for i in pendientes.pop(k):
                     resultados[i] = trad

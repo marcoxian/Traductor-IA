@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import unittest
 
+from traductor.acotaciones import recolocar
 from traductor.config import Perfil
 from traductor.ollama import OllamaTranslator
 from traductor.texto import (PROBLEMAS_LEVES_REINTENTO, evaluar_traduccion, numeros_cambiados,
@@ -106,6 +107,23 @@ class TestReintento(unittest.TestCase):
         t = self._traductor(["Encanto", "Humor"])
         self.assertEqual(t.translate("★Charm+178 ★Mood+8"), "★Encanto+178 ★Humor+8")
         self.assertEqual(len(self.prompts), 2)  # una por etiqueta; las cifras no pasan por el modelo
+
+    def test_saludo_tartamudo_se_traduce_sin_el(self):
+        pedidas: list[str] = []
+        t = self._traductor(["¡Hola!"])
+        anterior = t._generar
+        t._generar = lambda prompt, *a, **k: (pedidas.append(prompt), anterior(prompt, *a, **k))[1]
+        self.assertEqual(t.translate("H-hello!"), "¡H-hola!")
+        self.assertNotIn("H-hello", pedidas[0])
+
+    def test_pensamiento_comido_se_traduce_por_partes(self):
+        mala = "¡Me ha visto!"
+        t = self._traductor([mala, mala, mala, "¡Vaya! ¡Me ha visto!", "¡Buenas noches!"])
+        self.assertEqual(t.translate("(Oh, she saw me!) Good evening!"), "(¡Vaya! ¡Me ha visto!) ¡Buenas noches!")
+
+    def test_no_parte_el_pensamiento_para_fingir_el_saludo(self):
+        self.assertEqual(recolocar("(Oh no, my bags are gone!) Sorry, good evening!", "¡Ay, no! ¡Me faltan las bolsas!"),
+                         "¡Ay, no! ¡Me faltan las bolsas!")
 
     def test_ustedes_no_pide_otro_intento(self):
         # «like them»: hay otro plural, así que ``vosotros`` no lo cambia solo y queda el aviso

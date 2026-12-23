@@ -21,7 +21,8 @@ from __future__ import annotations
 
 import re
 
-__all__ = ["arreglar_determinantes", "arreglar_tartamudeo", "arreglar_tratamiento_vocativo", "imperativo_negativo_mal", "tartamudeo_como_yo",
+__all__ = ["arreglar_determinantes", "arreglar_tartamudeo", "arreglar_tratamiento_vocativo", "imperativo_negativo_mal", "poner_saludo_tartamudo",
+           "sin_saludo_tartamudo", "tartamudeo_como_yo",
            "tiempo_verbal_imposible"]
 
 _I = re.IGNORECASE
@@ -156,6 +157,34 @@ claro espera para pare vamos oye mira deja déjame joder mierda dios mamá papá
 quiero sé creo voy vas hay ha has he cuidado detente ayuda socorro basta""".split())
 
 
+_EN_TU_SUJETO = re.compile(r"\by-you(?![\w])", _I)
+
+
+# "H-hello!" el modelo lo traduce "¡E-espera!": el saludo se traduce sin tartamudeo y se le vuelve a poner
+_SALUDO_TARTAMUDO = re.compile(r"(?<![\w'’-])h-(?:h-)*(?=(?:hello|hi)(?![\w'’-]))", _I)
+_HOLA = re.compile(r"(?<![\w-])hola(?![\w-])", _I)
+
+
+def sin_saludo_tartamudo(original: str) -> str | None:
+    """"H-hello there!" -> "Hello there!" (con la mayúscula). None si no hay un solo saludo tartamudeado."""
+    halladas = list(_SALUDO_TARTAMUDO.finditer(original))
+    if len(halladas) != 1:
+        return None
+    i, j = halladas[0].span()
+    letra = original[j].upper() if original[i].isupper() else original[j]
+    return original[:i] + letra + original[j + 1:]
+
+
+def poner_saludo_tartamudo(traduccion: str) -> str | None:
+    """"¡Hola!" -> "¡H-hola!". None si la traducción no dice "hola"."""
+    m = _HOLA.search(traduccion)
+    if m is None:
+        return None
+    hola = m.group(0)
+    con = f"{hola[0]}-{hola if hola.isupper() else hola.lower()}"
+    return traduccion[:m.start()] + con + traduccion[m.end():]
+
+
 def _inicial(palabra: str) -> str:
     return palabra[0].lower().translate(str.maketrans("áéíóú", "aeiou"))
 
@@ -174,6 +203,8 @@ def arreglar_tartamudeo(original: str, traduccion: str) -> str:
         otra_letra = len(resto) > 1 and resto.lower() in _PALABRAS_TARTAMUDEO
         if partida == otra_letra:
             return m.group(0)
+        if partida and (x + resto).lower() == "tu" and _EN_TU_SUJETO.search(original):  # "Y-You'll" -> "T-tú"
+            return m.group("rep") + x.lower() + ("Ú" if resto.isupper() else "ú")
         if partida:
             return m.group("rep") + (x if resto.isupper() else x.lower()) + resto
         inicial = _inicial(resto)

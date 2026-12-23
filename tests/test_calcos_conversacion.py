@@ -293,6 +293,9 @@ class FrasesImposibles(unittest.TestCase):
         casos = [
             ("Fuck me right now.", "Fóllate de una vez.", "Fóllame de una vez."),
             ("Fuck me right now.", "Fóllateme ahora mismo.", "Fóllame ahora mismo."),
+            ("Fuck me here.", "Fóllate de mí aquí.", "Fóllame aquí."),
+            ("Fuck me here.", "Fóllame de mí aquí.", "Fóllame aquí."),
+            ("*gasp* Damn!", "¡*ahoga un grito*! ¡Mierda!", "*ahoga un grito* ¡Mierda!"),
             ("FUCK ME!", "¡FÓLLATE!", "¡FÓLLAME!"),
             ("Break a leg tonight!", "¡Rómpete una pierna esta noche!", "¡Mucha suerte esta noche!"),
             ("Break a leg!", "¡Que te rompas una pierna!", "¡Que tengas mucha suerte!"),

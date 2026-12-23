@@ -241,6 +241,8 @@
   {"id": "tm-01", "categoria": "tartamudeo", "hablante": "Irene", "en": "H-hello! W-what are you doing here?", "debe": ["hola|buenas", "qué"], "no_debe": ["h-ola", "\\b[cw]-qu"]},
   {"id": "af-48", "categoria": "acotaciones", "hablante": "Tomás", "en": "You can *hic* always count on me.", "debe": ["\\*hip\\*"]},
   {"id": "af-49", "categoria": "pensamientos", "hablante": "Irene", "en": "(Damn, he saw me!) Oh, good morning!", "debe": ["^\\([^()]+\\)", "buenos días"]},
-  {"id": "ae-09", "categoria": "modismos", "hablante": "Tomás", "en": "He drank every single drop of the soup.", "debe": ["gota"], "no_debe": ["soltar"]}
+  {"id": "ae-09", "categoria": "modismos", "hablante": "Tomás", "en": "He drank every single drop of the soup.", "debe": ["gota"], "no_debe": ["soltar"]},
+    {"id": "tm-02", "categoria": "tartamudeo", "hablante": "Irene", "en": "H-hi there!", "debe": ["h-hola|hola|buenas"], "no_debe": ["espera", "es-ta"]},
+    {"id": "af-50", "categoria": "pensamientos", "hablante": "Gael", "en": "(Oh no, my keys are gone!) Sorry, good evening!", "debe": ["^\\([^()]+\\)", "buenas"]}
  ]
 }

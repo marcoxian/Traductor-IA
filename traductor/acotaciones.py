@@ -205,6 +205,10 @@ def _parentesis_en_extremo(trozo_o: str, trozo_t: str) -> str:
     if "".join(frases) != nucleo_t or not n_fuera or n_dentro < 1 or n_dentro not in (
             len(_ORACION.findall(dentro)), len([p for p in dentro.split(",") if re.search(r"[^\W\d_]", p)])):
         return trozo_t
+    # Lo de dentro sale mucho más corto que en inglés: se comió lo de fuera y el corte caería a mitad del pensamiento
+    trozo = frases[:n_dentro] if al_principio else frases[n_fuera:]
+    if len(re.findall(r"\w+", "".join(trozo))) < 0.6 * len(re.findall(r"\w+", dentro)):
+        return trozo_t
     if al_principio:
         nuevo = f"({''.join(frases[:n_dentro]).rstrip()}) {''.join(frases[n_dentro:])}"
     else:
@@ -400,6 +404,18 @@ def recolocar(original: str, traduccion: str) -> str:
         if resultado.count(signo) > max(original.count(signo), traduccion.count(signo)):
             return traduccion
     return resultado
+
+
+# "(Damn, he saw me!) Oh, good morning!" -> "¡Mierda! ¡Me vio!": el modelo se come lo que va fuera
+_PENSAMIENTO_DELANTE = re.compile(r"(\([^()]*[.!?…~]\))[ \t]+([^()]*[^\W\d_][^()]*)")
+_PENSAMIENTO_DETRAS = re.compile(r"([^()]*[^\W\d_][^()]*?[.!?…~])[ \t]+(\([^()]*[.!?…~]\))")
+
+
+def partir_pensamiento(texto: str) -> tuple[str, str] | None:
+    """Los dos trozos de una línea con un pensamiento entre paréntesis delante o detrás, para traducirlos
+    por separado. None si la línea no es así."""
+    m = _PENSAMIENTO_DELANTE.fullmatch(texto.strip()) or _PENSAMIENTO_DETRAS.fullmatch(texto.strip())
+    return (m.group(1), m.group(2)) if m else None
 
 
 def perdidas(original: str, traduccion: str) -> list[str]:

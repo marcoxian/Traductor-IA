@@ -561,7 +561,8 @@ _ROMPE_PIERNA = re.compile(r"\b(?:(?:que\s+)?te\s+romp[ae]s|r[oó]mpete|rompe(?:
 # toca, ni nada si el inglés también dice "fuck you(rself)".
 _FUCK_ME_EN = _re(r"\bfu+ck\s+me+\b")
 _FUCK_TU_EN = _re(r"\bfuck\w*\s+(?:you\b|your\s?sel(?:f|ves))")
-_FOLLATE = re.compile(r"\b(?:f[oó]ll[ae]te(?:me)?|c[oó]geme)\b(?!\s+a\b)", re.IGNORECASE)
+_FOLLATE = re.compile(r"\b(?:(?:f[oó]ll[ae]te(?:me)?|c[oó]geme)(?:\s+de\s+m[ií](?!\w))?|f[oó]llame\s+de\s+m[ií](?!\w))"
+                      r"(?!\w)(?!\s+a\b)", re.IGNORECASE)
 
 
 def _arreglar_calcos(original: str, r: str) -> str:
@@ -689,6 +690,8 @@ def arreglar(original: str, traduccion: str) -> str:
     r = _arreglar_exclamacion(original, r)
     r = _arreglar_calcos(original, r)
     r = _arreglar_acotaciones(original, r)
+    if "*" in original and not re.search(r"\*\s*!", original):  # "¡*jadeo*! ¡Mierda!" -> "*jadeo* ¡Mierda!"
+        r = re.sub(r"¡\s*(\*[^*\n]+\*)\s*!(?![!?])", r"\1", r)
     if _NO_ES_ASI.patron.search(original):
         r = _ASI_DE_FACIL.sub(lambda m: f"{m.group(1)}o es lo que piensas", r)
     if _LATER.patron.search(original):

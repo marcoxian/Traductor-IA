@@ -251,7 +251,8 @@ Maker) y `glosario_adulto.json`.
   y con las mayúsculas y los signos del inglés). «¡Mierda!» o «¡Mierdaaa!» se dejan.
 - **Gramática** (`traductor/gramatica.py`). Se corrige solo el determinante masculino delante de un sustantivo que
   siempre es femenino («muchos actualizaciones», «un Navidad», «al recepción») y el tartamudeo mal partido («H-hi!» →
-  «¡H-ola!» pasa a «¡H-hola!», «¿C-qué?» a «¿Q-qué?»; lista cerrada de palabras). Se reintentan las prohibiciones mal
+  «¡H-ola!» pasa a «¡H-hola!», «¿C-qué?» a «¿Q-qué?»; lista cerrada de palabras). Un saludo tartamudeado («H-hello!», «H-hi!»), que el modelo convertía en «¡E-espera!», se traduce
+  sin el tartamudeo y se le vuelve a poner («¡H-hola!»). Se reintentan las prohibiciones mal
   conjugadas que `prohibiciones.py` no sabe arreglar («Don't mention it» → «No lo menciono») y el tartamudeo leído como «yo»
   («I-It threw her» → «Yo... la lanzó»). También el verbo imposible tras «mientras» o «quiero que» («as you fuck
   me» → «mientras me follaré», «mientras te follar»; es «mientras me follas»). Al llamar a alguien con tratamiento
@@ -284,7 +285,8 @@ Maker) y `glosario_adulto.json`.
   «Espera... *ahoga un grito* ¿qué es eso?»), y si el modelo la dijo como frase («El teléfono suena. Espera.») se
   cambia por la acotación. Un ruido conocido a mitad de frase se repone a la misma altura («I \*hic\* love you guys!» →
   «¡Os quiero \*hip\* a todos!»). Y si se pierden los paréntesis del pensamiento que abre o cierra la línea, se reponen
-  si las frases cuadran («(Crap, crap!) Hi!» → «(¡Mierda! ¡Mierda!) ¡Hola!»). Una acotación rara que se pierde solo da el aviso
+  si las frases cuadran («(Crap, crap!) Hi!» → «(¡Mierda! ¡Mierda!) ¡Hola!»). Si ni con los reintentos aparecen (el modelo se come
+  lo que va fuera), el pensamiento y el resto se traducen por separado. Una acotación rara que se pierde solo da el aviso
   `acotacion`: al reintentarla, el modelo se inventaba palabras («*pacota pacota*»).
 - **Narración en 3.ª persona contada en 1.ª.** «He sat by the door» → «Me senté junto a la puerta»: si el inglés
   no dice nada de «yo» ni de «tú» y una oración empieza por *He/She/They*, un «me», «mi» o «yo», o un verbo en

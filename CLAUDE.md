@@ -73,7 +73,8 @@ traductor/
                         verbos, "me", "mi" y "conmigo", o nada (el aviso lo da genero.narracion_en_primera)
   prohibiciones.py      "No finge"/"No pare" → "No finjas"/"No pares" ("Don't…" con "tú"; usa las tablas de vosotros.py)
   gramatica.py          determinante + sustantivo femenino y tartamudeo "H-ola" → "H-hola" (se corrigen); prohibición
-                        que no se sabe conjugar y tartamudeo "I-It" (se reintentan)
+                        que no se sabe conjugar y tartamudeo "I-It" (se reintentan); "H-hello!" se traduce sin tartamudeo y se pone "H-hola"
+  (y si los reintentos pierden los paréntesis, pensamiento y resto van por separado)
   modismos.py           frases hechas y palabrotas: pista en el glosario, detección del calco ("maldita buena") y
                         arreglo seguro de "You're welcome" y "Later." (arreglar); quita la explicación de una pista
                         que el modelo copió en la frase (quitar_pista_copiada)
