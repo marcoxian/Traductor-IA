@@ -10,6 +10,28 @@ def sentido(texto: str) -> str | None:
     return d[0].sentido if d else None
 
 
+class TestRough(unittest.TestCase):
+    """«rough» en el sexo no es «difícil» ni «grosero»."""
+
+    def test_pista_y_aviso(self):
+        en = "So you want it rough, Dario?"
+        self.assertTrue(modismos.terminos(en))
+        self.assertTrue(modismos.calcos(en, "¿Así que quieres que sea difícil, Darío?"))
+        self.assertTrue(modismos.calcos("Be rough with me.", "") == [])
+        self.assertFalse(modismos.calcos(en, "¿Así que lo quieres duro, Darío?"))
+
+    def test_dificil_de_verdad(self):
+        self.assertFalse(modismos.terminos("It's going to be rough without you."))
+
+
+class TestAsMuchAs(unittest.TestCase):
+    def test_aviso(self):
+        en = "As much as it has to happen, I don't want it for you."
+        self.assertTrue(modismos.calcos(en, "Cuanto más necesario sea, no lo quiero para ti."))
+        self.assertFalse(modismos.calcos(en, "Aunque tenga que pasar, no lo quiero para ti."))
+        self.assertFalse(modismos.calcos("Take as much as you want.", "Cuanto más quieras, mejor."))
+
+
 class TestDecidirHard(unittest.TestCase):
     def test_duro(self):
         for frase in ("You're already this hard?", "Wow, you're so hard.", "I'm rock hard right now.",

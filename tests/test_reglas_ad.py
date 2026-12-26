@@ -154,6 +154,21 @@ class TestPalabrotasNoSonSexo(unittest.TestCase):
     def test_arreglo_dentro_del_postproceso(self):
         self.assertEqual(postprocesar_traduccion("¡FUEEERROOOO!", "FUUUCK!"), "¡JODEEER!")
 
+    def test_exclamacion_con_acotacion_o_cola(self):
+        for en, es, bien in (
+            ("*loud moan* FUUUCK!", "*gime fuerte* ¡JODER PIERDA EL BOLLIDO!", "*gime fuerte* ¡JODEEER!"),
+            ("*groan* FUCK!", "*gruñe* ¡MAMADA!", "*gruñe* ¡JODER!"),
+            ("FUUUUCK! *grunt* ", "¡FUEEEERROOOR! *gruñe*", "¡JODEEEER! *gruñe*"),
+            ("*sigh* Fuck!", "*suspira* ¡Joder!", "*suspira* ¡Joder!"),
+            ("OH, GOD!", "¡OH DIO!", "¡OH DIOS!"),
+        ):
+            with self.subTest(es):
+                self.assertEqual(modismos.arreglar(en, es), bien)
+
+    def test_etiqueta_inventada(self):
+        self.assertEqual(modismos.arreglar("*chuckle* Not that.", "*risita* <río> No es eso."), "*risita* No es eso.")
+        self.assertEqual(modismos.arreglar("<i>No</i>", "<i>No</i>"), "<i>No</i>")
+
     def test_pista_en_el_glosario(self):
         self.assertIn("eye-fucking", [c for c, _ in modismos.terminos("He was eye-fucking her.")])
         self.assertIn("asshole", [c for c, _ in modismos.terminos("You're an asshole.")])

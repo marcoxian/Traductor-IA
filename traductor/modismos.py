@@ -90,6 +90,15 @@ MODISMOS: tuple[Modismo, ...] = (
     Modismo("busting my ass", _re(rf"\bbust(?:s|ed|ing)?\s+{_POS}\s+(?:ass|butt|balls|hump)\b"),
             "matarse a trabajar, dejarse la piel (no es una patada)",
             mal=_re(r"\bpatadas?\b"), pista=True),
+    # "So you want it rough?" -> "¿quieres que sea difícil?"; "be rough with me" -> "sé grosero"
+    Modismo("rough (sexo o trato físico)", _re(r"\b(?:want|wants|wanted|like|likes|liked|love|loves|loved)\s+"
+                                               r"(?:it|me\s+to\s+be|you\s+to\s+be)\s+(?:(?:a\s+little|a\s+bit)\s+)?"
+                                               r"rough(?:er)?\b|\brough\s+sex\b|\brough\s+with\s+(?:me\b|my\s+body)"),
+            "duro, brusco, a lo bruto (con fuerza, en el sexo)",
+            mal=_re(r"\bdif[ií]cil|\bgroser"), pista=True),
+    # "As much as it needs to happen, I don't want..." -> "Cuanto más necesaria sea, no quiero..."
+    Modismo("as much as (aunque)", _re(r"\bas\s+much\s+as\s+(?:i|it|you|we|he|she|they)\b[^.!?]*,"),
+            "aunque..., por mucho que...", mal=_re(r"\bcuanto\s+más\b")),
     Modismo("kick your ass", _re(rf"\bkick(?:s|ed|ing)?\s+{_POS}\s+(?:\w+\s+)?(?:ass|butt)\b"),
             "darle una paliza a alguien", mal=_re(r"\bpatadas?\s+en\s+(?:el|tu|su|mi)\s+culo\b")),
     Modismo("kick ass", _re(r"\bkick(?:s|ed|ing)?[\s-]+(?:some\s+)?ass\b"),
@@ -281,6 +290,13 @@ _BIENVENIDO_SOLO = re.compile(_INICIO + r"(?:bienvenid[oa]s?|est[aá]\s+bien)\b(
 _EXCLAMACION = next(m for m in MODISMOS if m.clave == "fuck! (exclamación)")
 _FUCK_SOLO = _re(r"^(?:\{[^}]*\}|[^\w{])*(fu+ck)((?:\{[^}]*\}|[^\w{])*)$")
 _ETIQUETA = re.compile(r"\{[^}]*\}")
+# Acotación que abre o cierra la línea: "*loud moan* FUUUCK!", "FUUUUCK! *grunt*"
+_ACOT_DELANTE = re.compile(r"^\s*(\*[^*\n]+\*)\s*(\S.*?)\s*$", re.S)
+_ACOT_DETRAS = re.compile(r"^\s*(.*?\S)\s*(\*[^*\n]+\*)\s*$", re.S)
+# "¡JODER PIERDA EL…!": palabras pegadas a la exclamación que el inglés no dice
+_JODER_CON_COLA = _re(r"\bjode+r\s+[^\W\d_]")
+# "OH, GOD!" -> "¡OH DIO!"
+_OH_DIO = _re(r"\b(oh,?\s+dio)\b(?=\s*(?:[!?.,…]|$))")
 # "It's not like that" -> "No es así de fácil" / "no es como eso": el reintento no lo arregla (el modelo lo repite)
 _NO_ES_ASI = next(m for m in MODISMOS if m.clave == "it's not like that")
 _ASI_DE_FACIL = re.compile(r"\b([Nn])o\s+es\s+(?:as[ií]\s+de\s+f[aá]cil|como\s+eso)\b")
@@ -307,8 +323,17 @@ def _joder_como(original: str) -> str | None:
 def _arreglar_exclamacion(original: str, traduccion: str) -> str:
     """La exclamación sola mal traducida ("¡MAMADA!", "¡FUEEERROOOO!") pasa a "¡Joder!". Las etiquetas de la
     traducción ({b}, {/i}) se conservan: las de apertura delante y las de cierre detrás."""
+    for patron, delante in ((_ACOT_DELANTE, True), (_ACOT_DETRAS, False)):
+        en, es = patron.match(original), patron.match(traduccion)
+        if en and es:
+            i, j = (2, 1) if delante else (1, 2)
+            resto = _arreglar_exclamacion(en.group(i), es.group(i))
+            if resto == es.group(i):
+                return traduccion
+            return f"{es.group(j)} {resto}" if delante else f"{resto} {es.group(j)}"
     joder = _joder_como(original)
-    if joder is None or not (_EXCLAMACION.mal.search(traduccion) or not _EXCLAMACION.bien.search(traduccion)):
+    if joder is None or (_EXCLAMACION.bien.search(traduccion) and not _EXCLAMACION.mal.search(traduccion)
+                         and not _JODER_CON_COLA.search(traduccion)):
         return traduccion
     m = re.match(r"^((?:\{[^}]*\}|[\s\"'‘’“”*])*)(.*?)((?:\{[^}]*\}|[\s\"'‘’“”*])*)$", traduccion, re.S)
     antes, medio, despues = m.group(1), m.group(2), m.group(3)
@@ -687,7 +712,11 @@ def arreglar(original: str, traduccion: str) -> str:
     if not original or not traduccion:
         return traduccion
     r = quitar_pista_copiada(original, traduccion)
+    if "<" not in original:  # etiquetas inventadas: "*risita* <río> No creo"
+        r = re.sub(r"<[^<>\n]{0,20}>[ \t]*", "", r)
     r = _arreglar_exclamacion(original, r)
+    if re.search(r"\boh,?\s+god\b", original, _I):
+        r = _OH_DIO.sub(lambda m: m.group(1) + ("S" if m.group(1).isupper() else "s"), r)
     r = _arreglar_calcos(original, r)
     r = _arreglar_acotaciones(original, r)
     if "*" in original and not re.search(r"\*\s*!", original):  # "¡*jadeo*! ¡Mierda!" -> "*jadeo* ¡Mierda!"

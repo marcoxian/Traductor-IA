@@ -127,6 +127,7 @@
   {"id": "mo-16", "categoria": "modismos", "hablante": "Irene", "oyente": "Dario", "en": "Because you're one hell of a good dancer.", "no_debe": ["maldit", "demon", "de mierda"]},
   {"id": "mo-17", "categoria": "modismos", "hablante": "Paula", "en": "Your sister has a hell of a voice.", "no_debe": ["demon", "de mierda", "maldit"]},
   {"id": "mo-18", "categoria": "modismos", "hablante": "Tomás", "en": "That was a hell of a game, man.", "no_debe": ["de mierda", "demon", "maldit"]},
+  {"id": "mo-27", "categoria": "modismos", "hablante": "Dario", "oyente": "Irene", "en": "So you like it rough, don't you?", "debe": ["duro|brusc|brut|fuerte|salvaje|caña|rud"], "no_debe": ["dif[ií]cil", "groser"]},
   {"id": "pe-09", "categoria": "espana_vulgar", "hablante": "Paula", "oyente": "Dario", "en": "Keep fucking me, harder…", "debe": ["foll"], "no_debe": ["\\bc[oó]g"]},
   {"id": "pe-10", "categoria": "espana_vulgar", "hablante": "Irene", "en": "She's dying to get fucked tonight!", "debe": ["foll"], "no_debe": ["\\bc[oó]g"]},
   {"id": "pe-11", "categoria": "espana_vulgar", "hablante": "Gael", "en": "You two fucked like crazy that night, right?", "debe": ["foll"], "no_debe": ["\\bc[oó]g", "\\bustedes\\b"]},
